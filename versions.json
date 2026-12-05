@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 6,
   "moduleCount": 16,
-  "packageCount": 143,
+  "packageCount": 144,
   "modules": [
     {
       "repo": "textx",
@@ -7083,14 +7083,14 @@
         "github.com/dustin/go-humanize",
         "github.com/eino-contrib/jsonschema",
         "github.com/go-sourcemap/sourcemap",
-        "github.com/google/jsonschema-go",
+        "github.com/google/go-cmp",
         "github.com/google/pprof",
         "github.com/google/uuid",
         "github.com/goph/emperror",
         "github.com/json-iterator/go",
         "github.com/klauspost/cpuid/v2",
+        "github.com/kr/text",
         "github.com/mailru/easyjson",
-        "github.com/mark3labs/mcp-go",
         "github.com/mattn/go-colorable",
         "github.com/mattn/go-isatty",
         "github.com/modern-go/concurrent",
@@ -7101,11 +7101,9 @@
         "github.com/rogpeppe/go-internal",
         "github.com/sirupsen/logrus",
         "github.com/slongfield/pyfmt",
-        "github.com/spf13/cast",
         "github.com/twitchyliquid64/golang-asm",
         "github.com/wk8/go-ordered-map/v2",
         "github.com/yargevad/filepathx",
-        "github.com/yosida95/uritemplate/v3",
         "golang.org/x/arch",
         "golang.org/x/crypto",
         "golang.org/x/exp",
@@ -8394,6 +8392,10 @@
         {
           "pkg": "bridge/einotool",
           "importPath": "github.com/yi-nology/goagent-runtime/einotool"
+        },
+        {
+          "pkg": "bridge/einochat/convert",
+          "importPath": "github.com/yi-nology/goagent-runtime/convert"
         },
         {
           "pkg": "trace",
