@@ -221,6 +221,7 @@
 | `containerbackend` | 容器执行后端参考实现（Docker/K8s Job）——宿主抄它不 import 它 |
 | `bridge/llmchat` | 钦定适配器：oagentkit/llm → chat.Model（嵌套模块，LLM SDK 边只在 bridge） |
 | `bridge/einotool` | 钦定适配器：eino InvokableTool → pipeline.Tool（副作用闸字段不猜） |
+| `bridge/einochat/convert` | eino↔chat 纯形状映射（消息/工具规格/工具调用）——llmchat 与宿主各持一份转换实现必然漂移，故收敛为一份（#60） |
 | `trace` | — |
 | `agentiface` | — |
 | `preset` | 五形态标准装配（真装配非转发，ADR-004 落地面）：Simple/ReAct/Workflow/Multi/Long-running 各自默认口径——装配→会话→Run→Close 一体 |
