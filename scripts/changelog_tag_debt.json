@@ -34,9 +34,10 @@
   "  条目永不退休。",
   "- 危害已消：两仓 main 的 CHANGELOG 现已含 v0.28.0 / v0.26.1 版本段（guardx 在 v0.29.0 预写",
   "  重渲染时补齐，llm 早已含该段）⇒ 缓解状态 mitigated，由 verify_debt_mitigation.py 独立重算。",
-  "2026-11-24 记入 1 条：\n- textx@v0.13.0（2026-11-23 06:58 打的 tag，与 textx#109 gotyped 合并同一提交）——\n  打 tag 时 CHANGELOG.md 里没有 v0.13.0 版本段（发版未预写）⇒ tag 快照里的发布说明残缺。\n  tag 受 protect-tags ruleset 保护**不可重打** ⇒ 记为存量欠账，条目永不退休。\n- 危害已消：同批对 textx main 重生成 CHANGELOG（补齐 v0.13.0 版本段），下游读到的\n  最新 CHANGELOG 不再缺该段。"
+  "2026-11-24 记入 1 条：\n- textx@v0.13.0（2026-11-23 06:58 打的 tag，与 textx#109 gotyped 合并同一提交）——\n  打 tag 时 CHANGELOG.md 里没有 v0.13.0 版本段（发版未预写）⇒ tag 快照里的发布说明残缺。\n  tag 受 protect-tags ruleset 保护**不可重打** ⇒ 记为存量欠账，条目永不退休。\n- 危害已消：同批对 textx main 重生成 CHANGELOG（补齐 v0.13.0 版本段），下游读到的\n  最新 CHANGELOG 不再缺该段。",
+  "2026-12-06 记入 1 条：\n- goagent-runtime@v0.10.0 —— 该 tag 的 CHANGELOG.md 快照里没有 v0.10.0 自己的版本段\n  （快照首段是 ## [v0.9.0]，下游 go get 拿到的发布说明缺本版本段）⇒ 记为存量欠账，条目永不退休。\n- 危害已消：yi-nology/goagent-runtime main 的 CHANGELOG.md 现已含 ## [v0.10.0] 段\n  ⇒ 缓解状态 mitigated，由 verify_debt_mitigation.py 独立重算。\n"
  ],
- "checkedAt": "2026-11-23T01:32:00Z",
+ "checkedAt": "2026-12-06T03:45:00Z",
  "tags": [
   "agentkit@v1.8.10",
   "agentkit@v1.8.11",
@@ -86,10 +87,11 @@
   "toolgate@v0.9.1",
   "tools@v0.10.0",
   "tools@v0.11.1",
-  "tools@v0.9.1"
+  "tools@v0.9.1",
+  "goagent-runtime@v0.10.0"
  ],
  "mitigation": {
-  "computedAt": "2026-10-22",
+  "computedAt": "2026-12-06",
   "judgedBy": "scripts/verify_debt_mitigation.py",
   "criterion": "该仓 main 的 CHANGELOG.md 里是否含该版本段",
   "notes": "本表是**给人读的账本**，门禁判定**不采信**它——判定一律用重算结果。表里写「mitigated」而重算为「unmitigated」⇒ 门禁判红（企图豁免）；反之 ⇒ 判黄（表陈旧）。重算命令：python3 scripts/verify_debt_mitigation.py --org oagentkit",
@@ -135,7 +137,15 @@
    "agentkit@v1.8.60": "mitigated",
    "guardx@v0.28.0": "mitigated",
    "llm@v0.26.1": "mitigated",
-   "textx@v0.13.0": "mitigated"
+   "textx@v0.13.0": "mitigated",
+   "goagent-kernel@v0.79.0": "mitigated",
+   "goagent-runtime@v0.5.0": "mitigated",
+   "goagent-runtime@v0.5.1": "mitigated",
+   "goagent-runtime@v0.6.0": "mitigated",
+   "goagent-runtime@v0.6.1": "mitigated",
+   "goagent-runtime@v0.6.2": "mitigated",
+   "goagent-runtime@v0.6.3": "mitigated",
+   "goagent-runtime@v0.10.0": "mitigated"
   }
  }
 }
