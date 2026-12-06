@@ -201,7 +201,6 @@
 | `watchdog` | 被动配对不变量监视（只告警不裁决） |
 | `worker` | 任务驱动循环：注册→心跳→领取→续期→恢复→退出 |
 | `worktree` | 工作区冲突判据（声明面） |
-| `worker/faultmatrix` | 故障注入矩阵本体（NetworkPolicy/PG HA 等真环境判据；CI 提供环境后由宿主测试入口执行） |
 
 ### goagent-runtime（tier5）
 

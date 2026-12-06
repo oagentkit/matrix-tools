@@ -56,17 +56,17 @@
       "script": "gen_versions.py",
       "category": "needs-network",
       "reason": "完整执行要读各仓远端状态 ⇒ 联网 ⇒ 冒烟会超时",
-      "contentSha256": "7b3585b317f234f6da034181f74700374c9de919f3c978d7a0b12d4c7178cc0d",
+      "contentSha256": "7e505a618b186d0520a4ed4265d44056016c9c8749737054c7cc862ea0b988df",
       "reviewedAt": "2026-12-06",
-      "reviewNote": "#287 改动（importPath 透传 nestedPackageDirs + $pathRule 说明）不涉及取数形态；「完整执行要联网读各仓远端状态」的豁免理由仍成立 ⇒ 刷新哈希"
+      "reviewNote": "重审（#300）：本轮改动只加 nested_modules 归属匹配（_nested_owner_of 前缀匹配）+ _nested_packages 辅助 + packages[].module 归属，不引入可冒烟面；「完整执行要联网读各仓远端状态」的豁免理由仍成立 ⇒ 刷新哈希"
     },
     {
       "script": "verify_dep_floors.py",
       "category": "needs-network",
       "reason": "同上（远端最新 tag + 本地克隆一起比）",
-      "contentSha256": "3020d229ceee29a0237937eb24a2b21774eac98cbb2666b2ed83b6d530ffbe2c",
-      "reviewedAt": "2026-11-10",
-      "reviewNote": "重审：#194 改动（enforce 退出码 2 / tag 缓存 / 自测变异体）不改变「完整执行要联网」⇒ 理由仍成立，刷新哈希"
+      "contentSha256": "eb4edc87938f70a91c13b72b2e34541a9de3259df82ba240a266ec02037bbfdb",
+      "reviewedAt": "2026-12-06",
+      "reviewNote": "重审（#296 改动）：第一方判定按数据源 org 派生，不改变取数形态（仍是远端最新 tag + 本地克隆一起比）⇒ 「完整执行要联网」的豁免理由仍成立 ⇒ 刷新哈希"
     },
     {
       "script": "verify_facade_release.py",

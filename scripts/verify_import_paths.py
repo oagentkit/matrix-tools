@@ -52,6 +52,23 @@ DEFAULT_VERSIONS = HERE.parent / "versions.json"
 # ⚠️ 这组参数必须**无副作用**、且能让脚本**真正走完入口**（不能只让 argparse 早退）。
 SMOKE_ARGS = []
 
+def test_only_packages(matrix: dict) -> dict[str, set[str]]:
+    """modules.json 的 testOnlyPackages 段 → {仓名: 测试专用目录相对路径集合}。
+
+    这些目录是 Go 包（go list 列为包）但**不可被 import**（只有 _test.go ⇒
+    编译器报「no non-test Go files in <dir>」）⇒ 不是库包，不该登记成
+    带 importPath 的矩阵包（issue matrix-tools#300）。
+
+    段缺失 ⇒ 空集合（fail-closed：豁免必须显式登记）。
+    """
+    out: dict[str, set[str]] = {}
+    for entry in matrix.get("testOnlyPackages") or []:
+        repo, path = entry.get("repo"), entry.get("path")
+        if repo and path:
+            out.setdefault(repo, set()).add(path)
+    return out
+
+
 def local_repo_facts(root: str, repo: str) -> dict | None:
     """本地取某仓的事实：module 路径 / 包目录 / 嵌套 module 路径。取不到返回 None。
 
@@ -66,17 +83,25 @@ def local_repo_facts(root: str, repo: str) -> dict | None:
     module_path = repo_meta.module_path_from_gomod(
         gomod.read_text(encoding="utf-8")) if gomod.is_file() else None
     pkg_dirs = set()
+    importable_dirs = set()
     nested = {}
     for cur, _dirs, files in os.walk(base):
         _dirs[:] = [d for d in _dirs if not d.startswith((".", "_"))]
         rel = os.path.relpath(cur, base)
         if any(f.endswith(".go") for f in files):
             pkg_dirs.add(repo if rel == "." else rel)
+        # **可 import** 的包目录：至少一个非测试 .go 文件。只有 _test.go 的目录
+        # 不能被 import（编译器报「no non-test Go files in <dir>」）。
+        if any(f.endswith(".go") and not f.endswith("_test.go") for f in files):
+            importable_dirs.add(repo if rel == "." else rel)
         gomod_sub = Path(cur) / "go.mod"
-        if gomod_sub.is_file() and rel != ".":
+        # testdata/ 下的 go.mod 是**测试夹具**（实测 textx/gotyped/testdata/probe 的
+        # module 是 example.com/probe），不是发布面的嵌套 module ⇒ 不算事实。
+        if gomod_sub.is_file() and rel != "." and "testdata" not in rel.split(os.sep):
             nested[rel] = repo_meta.module_path_from_gomod(
                 gomod_sub.read_text(encoding="utf-8"))
-    return {"module_path": module_path, "pkg_dirs": pkg_dirs, "nested": nested}
+    return {"module_path": module_path, "pkg_dirs": pkg_dirs,
+            "importable_dirs": importable_dirs, "nested": nested}
 
 
 def remote_repo_facts(org: str, repo: str) -> dict | None:
@@ -92,17 +117,32 @@ def remote_repo_facts(org: str, repo: str) -> dict | None:
     for p in paths:
         if p.endswith(".go") and "/" in p:
             pkg_dirs.add(p.rsplit("/", 1)[0])
+    # **可 import** 的包目录：至少一个非测试 .go 文件（只有 _test.go 的目录
+    # 不能被 import——编译器报「no non-test Go files in <dir>」）。
+    importable_dirs = set()
+    for p in paths:
+        if not p.endswith(".go") or p.endswith("_test.go"):
+            continue
+        rel = p.rsplit("/", 1)[0] if "/" in p else repo
+        importable_dirs.add(rel)
     nested = {}
     for p in paths:
         parts = p.split("/")
-        if len(parts) == 2 and parts[1] == "go.mod":
+        # 收**任意深度**的 go.mod（与 local_repo_facts 口径一致——否则本地能查出的
+        # 深层嵌套 module，远端模式看不见，两种模式覆盖面就不一样了）；
+        # testdata/ 下的 go.mod 是测试夹具，不是发布面（见 local_repo_facts）。
+        if (len(parts) >= 2 and parts[-1] == "go.mod"
+                and "testdata" not in parts[:-1]):
+            rel = "/".join(parts[:-1])
             text = repo_meta.fetch_file(org, repo, p)
-            nested[parts[0]] = repo_meta.module_path_from_gomod(text) if text else None
-    return {"module_path": module_path, "pkg_dirs": pkg_dirs, "nested": nested}
+            nested[rel] = repo_meta.module_path_from_gomod(text) if text else None
+    return {"module_path": module_path, "pkg_dirs": pkg_dirs,
+            "importable_dirs": importable_dirs, "nested": nested}
 
 
 def check_repo(org: str, repo: str, packages: list[dict], facts: dict,
-               nested_decl: list[dict]) -> list[str]:
+               nested_decl: list[dict],
+               test_only: set[str] | None = None) -> list[str]:
     """→ 问题描述列表（空 = 一致）"""
     problems: list[str] = []
     expected_module = f"github.com/{org}/{repo}"
@@ -134,6 +174,21 @@ def check_repo(org: str, repo: str, packages: list[dict], facts: dict,
             if recorded != expected:
                 problems.append(f"{repo}/{pkg}: 矩阵登记的 importPath 是 {recorded}，"
                                 f"按仓里真实目录应是 {expected}")
+        # 登记进矩阵的包必须**可被 import**：至少有一个非测试 .go 文件。
+        # 只有 _test.go 的目录不能被 import（编译器报「no non-test Go files
+        # in <dir>」）⇒ 把它登记成包就等于发布一条机器照着 import 就编译
+        # 失败的路径（issue matrix-tools#300：goagent-kernel/worker/faultmatrix
+        # 16 个 .go 全是 _test.go、非测试 .go 为 0）。
+        if dir_rel is not None and facts.get("importable_dirs") is not None:
+            # 已声明的测试专用目录（modules.json testOnlyPackages 段）
+            # ⇒ 本来就不是库包，不要求可 import
+            if dir_rel in (test_only or set()):
+                pass
+            elif dir_rel not in facts["importable_dirs"]:
+                problems.append(f"{repo}/{pkg}: 矩阵登记了这个包，但它不是**可 import** 的包"
+                                f"（目录里没有非测试 .go 文件——只有 _test.go 的目录"
+                                f"被 import 时编译器报 no non-test Go files）"
+                                f"⇒ 这条 importPath 机器照着用会编译失败")
         # 由嵌套 module 提供的包：路径必须落在那个 module 上
         # （嵌套 module 路径与它自己 go.mod 是否一致，在下面的 nested 循环里统一查，
         #   这里再查一遍就是同一条问题报两次）
@@ -149,6 +204,20 @@ def check_repo(org: str, repo: str, packages: list[dict], facts: dict,
                             f"但仓里 {n['path']}/go.mod 不存在")
         elif real != n["module"]:
             problems.append(f"{repo}: 嵌套 module 路径是 {real}，矩阵登记 {n['module']}")
+
+    # ⚠️ 反向也要判：**仓里真实存在的嵌套 module 必须被矩阵登记**
+    # （issue matrix-tools#300）。上面那条只判「已登记的对不对」，
+    # 判不到「该登记却没登记」——实测 goagent-runtime/bridge 有自己的 go.mod、
+    # 却没进 nestedModules ⇒ bridge 三包拿不到 versions.json 的 module 字段、
+    # 机器按**仓级版本**去取包必然失败（主仓 vX.Y.Z 的模块 zip 不含 bridge 目录）。
+    # 事实取自各仓真实目录（本地磁盘 / 远端树），不复用生成器 ⇒ 与被测对象不同源。
+    declared_paths = {n["path"] for n in nested_decl}
+    for path in sorted(facts["nested"]):
+        if path not in declared_paths:
+            problems.append(f"{repo}: 仓里有嵌套 module {path}"
+                            f"（{facts['nested'][path]}），但矩阵 nestedModules 没登记它"
+                            "——它提供的包的版本线独立，矩阵必须登记，"
+                            "否则机器按仓级版本取包会失败")
 
     return problems
 
@@ -174,6 +243,7 @@ def main() -> int:
     org = args.org or matrix.get("defaultOrg")
 
     by_repo = {m["repo"]: m for m in versions.get("modules", [])}
+    tonly = test_only_packages(matrix)
 
     problems: list[str] = []
     checked = 0
@@ -188,7 +258,9 @@ def main() -> int:
             continue
         checked += 1
         recorded = by_repo.get(repo, {}).get("packages", [])
-        problems.extend(check_repo(repo_org, repo, recorded, facts, m.get("nestedModules", [])))
+        problems.extend(check_repo(repo_org, repo, recorded, facts,
+                                      m.get("nestedModules", []),
+                                      tonly.get(repo, set())))
 
     if checked == 0:
         print("❌ 一个仓都没检查到（拒绝判定）")
@@ -219,6 +291,7 @@ def selftest() -> int:
     facts = {
         "module_path": "github.com/oagentkit/llm",
         "pkg_dirs": {"llm", "wrap", "llmtest"},
+        "importable_dirs": {"llm", "wrap", "llmtest"},
         "nested": {},
     }
     pkgs = [
@@ -249,6 +322,7 @@ def selftest() -> int:
     # 嵌套 module：路径对得上 / 对不上
     nf = {"module_path": "github.com/oagentkit/guardx",
           "pkg_dirs": {"fence", "logredact", "audit", "bashguard"},
+          "importable_dirs": {"fence", "logredact", "audit", "bashguard"},
           "nested": {"audit": "github.com/oagentkit/guardx/audit",
                      "bashguard": "github.com/oagentkit/guardx/bashguard"}}
     decl = [{"path": "audit", "module": "github.com/oagentkit/guardx/audit"},
@@ -264,7 +338,8 @@ def selftest() -> int:
 
     # #287：真实嵌套子目录包——期望路径由事实（整段相对目录）推，保留中间层
     rf = {"module_path": "github.com/oagentkit/runtime",
-          "pkg_dirs": {"runtime", "notifyx", "notifyx/hook"}, "nested": {}}
+          "pkg_dirs": {"runtime", "notifyx", "notifyx/hook"},
+          "importable_dirs": {"runtime", "notifyx", "notifyx/hook"}, "nested": {}}
     ok_nested = [{"pkg": "notifyx/hook",
                   "importPath": "github.com/oagentkit/runtime/notifyx/hook"}]
     check("嵌套子目录包一致", check_repo(org, "runtime", ok_nested, rf, []), [])
@@ -274,10 +349,78 @@ def selftest() -> int:
           len(check_repo(org, "runtime", bad_nested_pkg, rf, [])), 1)
     # 旧单仓路径仍按 leaf 折叠（knowledge/rag → module 根）
     lf = {"module_path": "github.com/oagentkit/rag",
-          "pkg_dirs": {"rag", "wiki", "wiki/fsstore"}, "nested": {}}
+          "pkg_dirs": {"rag", "wiki", "wiki/fsstore"},
+          "importable_dirs": {"rag", "wiki", "wiki/fsstore"}, "nested": {}}
     check("旧路径按 leaf 折叠仍成立",
           check_repo(org, "rag", [{"pkg": "knowledge/rag",
                                    "importPath": "github.com/oagentkit/rag"}], lf, []), [])
+
+    # #300：仓里有嵌套 module 但矩阵没登记 ⇒ 必须判红（反向覆盖）
+    ur = {"module_path": "github.com/yi-nology/goagent-runtime",
+          "pkg_dirs": {"goagent-runtime", "bridge", "bridge/llmchat"},
+          "importable_dirs": {"goagent-runtime", "bridge/llmchat"},
+          "nested": {"bridge": "github.com/yi-nology/goagent-runtime/bridge"}}
+    ur_pkgs = [{"pkg": "bridge/llmchat",
+                "importPath": "github.com/yi-nology/goagent-runtime/bridge/llmchat"}]
+    unreg = check_repo("yi-nology", "goagent-runtime", ur_pkgs, ur, [])
+    check("未登记的嵌套 module 被抓到",
+          any("bridge" in x and "nestedModules" in x for x in unreg), True)
+    # 已登记 ⇒ 不报
+    ur_decl = [{"path": "bridge", "module": "github.com/yi-nology/goagent-runtime/bridge"}]
+    check("已登记的嵌套 module 不报",
+          check_repo("yi-nology", "goagent-runtime", ur_pkgs, ur, ur_decl), [])
+    # 反证：把反向检查掐掉 ⇒ 结论必须变（否则这条判据没有牙齿）
+    _orig_nested = facts["nested"]
+    try:
+        ur_no_nested = dict(ur, nested={})
+        check("反证：仓里无嵌套 module 时不报",
+              any("nestedModules" in x
+                  for x in check_repo("yi-nology", "goagent-runtime", ur_pkgs,
+                                     ur_no_nested, [])), False)
+    finally:
+        pass
+
+    # #300：登记的包必须**可 import**——只有 _test.go 的目录不能被 import
+    tf = {"module_path": "github.com/yi-nology/goagent-kernel",
+          "pkg_dirs": {"goagent-kernel", "worker", "worker/faultmatrix",
+                       "taskboard/boardtest"},
+          "importable_dirs": {"goagent-kernel", "taskboard/boardtest"},
+          "nested": {}}
+    test_only = check_repo("yi-nology", "goagent-kernel",
+                           [{"pkg": "worker/faultmatrix",
+                             "importPath":
+                             "github.com/yi-nology/goagent-kernel/worker/faultmatrix"}],
+                           tf, [])
+    check("只有 _test.go 的目录被登记时被抓到",
+          any("no non-test Go files" in x for x in test_only), True)
+    ok_importable = check_repo("yi-nology", "goagent-kernel",
+                               [{"pkg": "taskboard/boardtest",
+                                 "importPath":
+                                 "github.com/yi-nology/goagent-kernel/taskboard/boardtest"}],
+                               tf, [])
+    check("可 import 的测试类包不报", ok_importable, [])
+    # ⑩ 已声明的测试专用目录（modules.json testOnlyPackages 段）⇒ 不要求可 import
+    declared_only = check_repo("yi-nology", "goagent-kernel",
+                               [{"pkg": "worker/faultmatrix",
+                                 "importPath":
+                                 "github.com/yi-nology/goagent-kernel/worker/faultmatrix"}],
+                               tf, [], {"worker/faultmatrix"})
+    check("⑩ 已声明的测试专用目录不判不可 import", declared_only, [])
+    # 反证：未声明 ⇒ 照报（豁免必须窄口、必须显式登记）
+    undeclared_only = check_repo("yi-nology", "goagent-kernel",
+                                 [{"pkg": "worker/faultmatrix",
+                                   "importPath":
+                                   "github.com/yi-nology/goagent-kernel/worker/faultmatrix"}],
+                                 tf, [], set())
+    check("⑩ 未声明的测试专用目录照报不可 import",
+          any("no non-test Go files" in x for x in undeclared_only), True)
+    # 反证：事实层缺 importable_dirs ⇒ 不判（判不了 ≠ 有问题，不许假红）
+    no_ia = check_repo("yi-nology", "goagent-kernel",
+                      [{"pkg": "worker/faultmatrix",
+                        "importPath":
+                        "github.com/yi-nology/goagent-kernel/worker/faultmatrix"}],
+                      dict(tf, importable_dirs=None), [])
+    check("事实层缺 importable_dirs 时不误报", no_ia, [])
 
     if fails:
         print("❌ verify_import_paths 自测失败：")

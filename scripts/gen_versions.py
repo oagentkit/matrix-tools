@@ -169,6 +169,47 @@ def floor_bumps_map(args, data: dict) -> tuple[dict[str, list[dict]], str]:
     return carried, note
 
 
+def _nested_packages(mod: dict, nested: dict) -> list[dict]:
+    """某个嵌套 module 提供的**真实包**清单（说明性清单）。
+
+    形态与 `modules[].packages` 一致：`pkg` = 相对**主仓**的路径、
+    `importPath` = 完整可 import 路径。
+
+    ⚠️ 不能固定成 `[{"pkg": nested["path"], ...}]`：嵌套 module 的**根目录**
+    常常没有 .go 文件（实测 goagent-runtime/bridge/ 下只有 einochat/ einotool/
+    llmchat/ go.mod go.sum）⇒ 那样会发布一个根本不存在的包路径
+    （与 #287 同类的错路径）。
+
+    取值顺序：
+    ① modules.json 的 `nestedModules[].packages` 显式登记（数据源优先）；
+    ② 否则从该仓 `packages` 清单里挑出落在该嵌套 module 路径下的包。
+    """
+    np = nested.get("path") or ""
+    nm = nested.get("module") or ""
+    declared = nested.get("packages")
+    if declared:
+        out = []
+        for p in declared:
+            pkg = p.get("pkg") if isinstance(p, dict) else str(p)
+            if not pkg:
+                continue
+            explicit = p.get("importPath") if isinstance(p, dict) else None
+            if explicit:
+                path = explicit
+            elif pkg == np:
+                path = nm
+            else:
+                path = f"{nm}/{pkg}"
+            out.append({"pkg": pkg, "importPath": path})
+        return out
+    # ② 从本仓 packages 里挑：落在嵌套 module 路径下的
+    out = []
+    for p in mod.get("packages", []):
+        if p == np or p.startswith(np + "/"):
+            out.append({"pkg": p, "importPath": f"{nm}/{p}" if p != np else nm})
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--matrix", default=str(DEFAULT_MATRIX))
@@ -226,8 +267,22 @@ def main() -> int:
     for m in data["modules"]:
         repo = m["repo"]
         nested = m.get("nestedModules", [])
-        # 嵌套模块提供的包：它们的版本线独立于本仓
-        nested_owner = {n["path"]: n["module"] for n in nested}
+        # 嵌套模块提供的包：它们的版本线独立于本仓。
+        # 归属匹配用**路径前缀**（不是精确相等）：嵌套 module 的包路径形如
+        # `bridge/llmchat`（含嵌套 module 自己的目录段），而 nested path 是
+        # `bridge` ⇒ 精确相等匹配不上，版本线归属就丢了（issue matrix-tools#300：
+        # bridge 三包拿不到 module 字段 ⇒ 机器按仓级版本取包必失败
+        # 「module v0.10.0 found, but does not contain package」）。
+        # 前缀最长者胜（嵌套 module 可以再嵌一层）。
+        def _nested_owner_of(pkg: str) -> str | None:
+            best = None
+            for n in nested:
+                np = n["path"]
+                if pkg == np or pkg.startswith(np + "/"):
+                    cand = (len(np), n["module"])
+                    if best is None or cand[0] > best[0]:
+                        best = cand
+            return best[1] if best else None
         # 真实嵌套子目录包（事实声明，verify_import_paths 用独立取数对账）：
         # 中间层是路径的一部分，不按旧单仓的末段规则折叠（#287）。
         nested_dirs = set(m.get("nestedPackageDirs") or ())
@@ -248,8 +303,9 @@ def main() -> int:
             if legacy:
                 entry["fromLegacy"] = legacy
             # 由嵌套模块提供的包：版本线在那个模块上，机器必须知道去哪儿取
-            if p in nested_owner:
-                entry["module"] = nested_owner[p]
+            _owner = _nested_owner_of(p)
+            if _owner:
+                entry["module"] = _owner
             packages.append(entry)
 
         # 单仓可迁出默认 org：url/依赖链接按各仓自己的 org 拼（goagent-kernel/runtime
@@ -283,7 +339,13 @@ def main() -> int:
                     "url": f"https://github.com/{morg}/{repo}" if org else None,
                     "latest": (repo_meta.nested_tag(morg, repo, n["path"] + "/")
                                if (args.org and org) else None),
-                    "packages": [{"pkg": n["path"], "importPath": n["module"]}],
+                    # 该嵌套 module 提供的**真实包**：优先读 modules.json 里登记的
+                    # packages 清单（数据源），否则退回嵌套 module 目录自身的包。
+                    # ⚠️ 不能固定成 [{"pkg": n["path"]}]：嵌套 module 的**根目录**
+                    # 常常没有 .go 文件（实测 goagent-runtime/bridge/ 下只有
+                    # einochat/ einotool/ llmchat/ go.mod go.sum）⇒ 那样会发布一个
+                    # 根本不存在的包路径（与 #287 同类的错路径）。
+                    "packages": _nested_packages(m, n),
                 }
                 for n in nested
             ]
