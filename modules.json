@@ -542,6 +542,8 @@
       "desc": "多智能体编排判据层——状态机/副作用闸/续跑/介入/事件面的确定性机制",
       "packages": [
         "archcheck",
+        "artifact",
+        "artifact/artifacttest",
         "backend",
         "checkpoint",
         "commitgate",
@@ -573,10 +575,13 @@
         "raceprobe",
         "reconcile",
         "retryplan",
+        "runner",
+        "runner/runnertest",
         "scheduling",
         "sideeffect",
         "sidetest",
         "skilldisclose",
+        "sop",
         "statemachine",
         "steer",
         "taskboard",
@@ -589,8 +594,10 @@
         "worktree"
       ],
       "nestedPackageDirs": [
+        "artifact/artifacttest",
         "delegate/delegatetest",
         "invocation/invocationtest",
+        "runner/runnertest",
         "taskboard/boardtest"
       ],
       "heavyDeps": [
@@ -653,7 +660,12 @@
         "hookengine": "hook 匹配/超时/fail-closed 裁决判据（传输协议归上游 runtime/hookx）",
         "skilldisclose": "技能披露三信号确定性挑选（与 skillkit/skill 邻接）",
         "worktree": "工作区冲突判据（声明面）",
-        "archcheck": "架构门禁执行体（可被宿主复用：policy 声明面→逐条判定）"
+        "archcheck": "架构门禁执行体（可被宿主复用：policy 声明面→逐条判定）",
+        "artifact": "产物完整性契约面（K-04）：Digest/Ref 不可变引用、WorkspaceRevision、Manifest 清单、Lineage 血缘、RegisteredEvent 形状——只给契约与判据，不存内容",
+        "artifact/artifacttest": "artifact 解析器的共享契约套件：读出内容须与引用摘要相符、未知引用 fail-closed（显式接入＝声明满足契约）",
+        "runner": "执行体能力声明与确定性匹配契约（K-05）：Descriptor/Requirements/Match——缺能力/隔离不足/配额不足/亲和冲突四类原因全可判",
+        "runner/runnertest": "runner 选择器的共享契约套件：四类拒绝可判、亲和命中、无候选可判、同输入选择确定",
+        "sop": "版本化 SOP 执行契约（非执行引擎）：定义/版本/运行/步骤尝试四层身份 + 五类节点 + 确定性计划 + 失败策略"
       },
       "dependsOn": [
         "guardx",
@@ -688,13 +700,24 @@
         "trace",
         "agentiface",
         "preset",
-        "externalharness"
+        "externalharness",
+        "artifactstore",
+        "artifactstore/artifactstoretest",
+        "artifactstore/localfs",
+        "artifactstore/s3",
+        "control",
+        "profile",
+        "workflow",
+        "workspace"
       ],
       "nestedPackageDirs": [
         "storage/sqlitestore",
         "bridge/llmchat",
         "bridge/einotool",
-        "bridge/einochat/convert"
+        "bridge/einochat/convert",
+        "artifactstore/artifactstoretest",
+        "artifactstore/localfs",
+        "artifactstore/s3"
       ],
       "nestedModules": [
         {
@@ -713,6 +736,17 @@
             {
               "pkg": "bridge/einochat/convert",
               "importPath": "github.com/yi-nology/goagent-runtime/bridge/einochat/convert"
+            }
+          ]
+        },
+        {
+          "path": "artifactstore/s3",
+          "module": "github.com/yi-nology/goagent-runtime/artifactstore/s3",
+          "desc": "产物存储 SPI 的对象存储（S3）适配器——独立版本线：嵌套模块打 artifactstore/s3/vX.Y.Z tag；主仓 vX.Y.Z 的模块 zip **不含** artifactstore/s3 目录（Go 模块 zip 排除嵌套 module 目录），故该包版本线必须经 packages[].module 指回本模块，否则机器按仓级版本取包必然失败（module vX.Y.Z found, but does not contain package）",
+          "packages": [
+            {
+              "pkg": "artifactstore/s3",
+              "importPath": "github.com/yi-nology/goagent-runtime/artifactstore/s3"
             }
           ]
         }
@@ -748,7 +782,15 @@
         "bridge/einotool": "钦定适配器：eino InvokableTool → pipeline.Tool（副作用闸字段不猜）",
         "bridge/einochat/convert": "eino↔chat 纯形状映射（消息/工具规格/工具调用）——llmchat 与宿主各持一份转换实现必然漂移，故收敛为一份（#60）",
         "preset": "五形态标准装配（真装配非转发，ADR-004 落地面）：Simple/ReAct/Workflow/Multi/Long-running 各自默认口径——装配→会话→Run→Close 一体",
-        "externalharness": "外部 Coding Harness（Codex / Claude Code / OpenCode / 通用 CLI）执行装配面：把宿主 Adapter 接到 kernel delegate.Executor 契约上（Experimental）"
+        "externalharness": "外部 Coding Harness（Codex / Claude Code / OpenCode / 通用 CLI）执行装配面：把宿主 Adapter 接到 kernel delegate.Executor 契约上（Experimental）",
+        "artifactstore": "产物存储 SPI（Runtime 装配层 R-04）：判据归 kernel artifact，落库形态由适配器选",
+        "artifactstore/artifactstoretest": "artifactstore 存储适配器的共享契约套件：摘要相符 + 未知引用 fail-closed",
+        "artifactstore/localfs": "产物存储 SPI 的本地文件系统适配器（参考实现）",
+        "artifactstore/s3": "产物存储 SPI 的对象存储（S3）适配器——独立版本线的嵌套模块",
+        "control": "会话控制面装配：指令先落地、安全点消费、存储版本+运行代次双条件 CAS、指令 ID 幂等、进程重启后未消费指令可恢复",
+        "profile": "Agent Execution Profile 契约与装配接口：一份版本化声明，Runtime/Cluster/Remote/SessionOptions 四种配置面共用",
+        "workflow": "定步流程执行器装配层：身份+生命周期+持久化+变量+组合；控制流复用 oekit/workflow（不实现第二套流程引擎）",
+        "workspace": "Workspace 生命周期装配：task/run/session/shared-readonly/isolated-writable 五类作用域挂到会话驻留面"
       },
       "dependsOn": [
         "agent",
