@@ -96,11 +96,12 @@ def packages_without_facade(mods: list[dict]) -> list[tuple[str, str]]:
         # 单仓可迁出默认 org（goagent-kernel/runtime 在 yi-nology）：
         # 有 org 的仓直接拼真路径，没有的留 {org} 占位由渲染处展开。
         morg = mod.get("org") or "{org}"
+        nested = set(mod.get("nestedPackageDirs") or ())
         for pkg in mod.get("packages", []):
             leaf = pkg.split("/")[-1]
             if leaf in facade_names:
                 continue
-            out.append((pkg, new_import_path(morg, repo, pkg)))
+            out.append((pkg, new_import_path(morg, repo, pkg, nested)))
     return out
 
 TIER_TITLE = {
