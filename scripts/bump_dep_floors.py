@@ -510,6 +510,40 @@ def go(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["go", *args], cwd=str(repo), capture_output=True, text=True)
 
 
+# 站点生成物生成器（相对仓根）。生成器只依赖 node 内置模块 ⇒ 不需要 npm ci
+#（devDependencies 只服务 vuepress 构建，不参与生成）。
+SITE_GENERATORS = ("site/scripts/gen_reference_pages.mjs",)
+
+
+def regen_site_artifacts(repo_dir: Path) -> tuple[bool, str]:
+    """重生产该仓的**站点生成物**（若它有）⇒ (成功?, 说明)。
+
+    为什么必须有这一步（issue matrix-tools#298）：某些仓的站点页把 **go.mod 的依赖版本**
+    写进生成物（yi-nology/goagent-runtime 的 site/src/reference/packages.md）
+    ⇒ 地板一抬，生成物立刻过期 ⇒ 该仓 CI 的「站点构建」job 必红
+    ⇒ **本工具开的 PR 在这些仓上必然带病上 CI**
+    （实测 4 个自动 PR 全红过，3 个靠人补一笔 docs(site) 提交才合入、1 个被弃用重做）。
+
+    跑不动（node 不可用 / 生成器报错）⇒ 返回 False ⇒ 调用方**跳过该仓**，
+    绝不推一个注定红的 PR（宁可少抬一格，也不推红）。
+    """
+    gens = [repo_dir / rel for rel in SITE_GENERATORS if (repo_dir / rel).exists()]
+    if not gens:
+        return True, "无站点生成物（该仓不需要）"
+    done = []
+    for gen in gens:
+        try:
+            r = subprocess.run(["node", str(gen)], cwd=str(repo_dir),
+                               capture_output=True, text=True)
+        except FileNotFoundError:
+            return False, "node 不可用 ⇒ 无法同步站点生成物 ⇒ 跳过该仓"
+        if r.returncode != 0:
+            return False, (f"站点生成物重生成失败（{gen.relative_to(repo_dir)}）："
+                           f"{(r.stderr or r.stdout).strip()[:200]}")
+        done.append(str(gen.relative_to(repo_dir)))
+    return True, "站点生成物已重生成：" + "、".join(done)
+
+
 def apply_repo(repo_dir: Path, repo: str, floors: list[tuple[str, str, str]],
                org: str, stamp: str, open_pr: bool, push: bool = True,
                push_mode: str = "auto") -> tuple[bool, str]:
@@ -579,6 +613,13 @@ def apply_repo(repo_dir: Path, repo: str, floors: list[tuple[str, str, str]],
     if missed:
         return False, "编辑未生效（被 tidy 回滚？）⇒ 跳过：" + "; ".join(missed)
 
+    # ── 站点生成物同步（#298）────────────────────────────────────────────
+    #   地板一抬 ⇒ 站点页里的依赖版本立刻过期 ⇒ 该仓 CI 的「站点构建」job 必红
+    #   ⇒ 本工具开的 PR 在这些仓上**必然带病上 CI**。生成物与 go.mod **同一次提交**。
+    ok_site, site_note = regen_site_artifacts(repo_dir)
+    if not ok_site:
+        return False, f"{site_note} ⇒ 跳过（不推一个注定红的 PR）"
+
     for step, args in (("build", ("build", "./...")), ("vet", ("vet", "./...")),
                        ("test", ("test", "-race", "-count=1", "./..."))):
         r = go(repo_dir, *args)
@@ -607,6 +648,7 @@ oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落�
 与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
 
 只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG 条目（版本段由下次发版的 `prewrite` 生成）。
+{site_note}
 {ci_note}"""
     body = f"""## 依赖地板抬升
 
@@ -625,6 +667,7 @@ oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落�
 提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）与 `go mod tidy -diff`（无漂移）⇒ **零行为差异**。
 
 只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG 条目（版本段由下次发版的 `prewrite` 生成）。
+{site_note}
 {ci_note}
 """
     # 提交信息与 PR 正文先落盘。⚠️ **PR 正文文件必须活到 gh pr create 之后**——
@@ -992,6 +1035,76 @@ def selftest_tracking_issue() -> int:
 
 # ---------------------------------------------------------------- 自测
 
+def selftest_site_regen() -> int:
+    """自测：站点生成物必须随地板一起重生产（issue matrix-tools#298）。
+
+    合成一个带 site 生成器的 fixture 仓：
+      - 生成器把 go.mod 里的 pkg 版本写进 site/src/reference/packages.md；
+      - 跑一次 ⇒ 生成物出现且版本与 go.mod 一致；
+      - 改 go.mod 再跑 ⇒ 生成物**跟着变**（否则等于「只跑一次、版本不跟随」＝没做）；
+      - 生成器失败 ⇒ 必须判 False（调用方据此跳过该仓，不推红 PR）；
+      - 没有生成器的仓 ⇒ 无事发生（ok=True）。
+
+    **变异自证**：把 regen_site_artifacts 退化成「什么都不做」⇒ 本自测必须转红。
+    """
+    import shutil
+    import tempfile
+    fails: list[str] = []
+
+    def check(name: str, got, want) -> None:
+        if got != want:
+            fails.append(f"{name}: 期望 {want!r}，实得 {got!r}")
+
+    if not shutil.which("node"):
+        print("⚠ 环境无 node ⇒ 站点生成物自测跳过（CI 有 node ⇒ 那条线上覆盖）")
+        return 0
+
+    gen = r"""#!/usr/bin/env node
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+const gomod = readFileSync('go.mod', 'utf8')
+const m = gomod.match(/github.com\/oekit\/pkg (v[0-9.]+)/)
+mkdirSync('site/src/reference', { recursive: true })
+writeFileSync('site/src/reference/packages.md', 'pkg=' + (m ? m[1] : 'none') + '\n')
+"""
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "site" / "scripts").mkdir(parents=True)
+        (root / "site" / "scripts" / "gen_reference_pages.mjs").write_text(gen, encoding="utf-8")
+        (root / "go.mod").write_text("module x\n\nrequire github.com/oekit/pkg v0.70.1\n",
+                                     encoding="utf-8")
+        ok, _note = regen_site_artifacts(root)
+        out = root / "site" / "src" / "reference" / "packages.md"
+        check("生成器跑得起来", ok, True)
+        check("生成物出现且与 go.mod 一致",
+              out.read_text(encoding="utf-8").strip() if out.exists() else "(缺)",
+              "pkg=v0.70.1")
+        (root / "go.mod").write_text("module x\n\nrequire github.com/oekit/pkg v0.71.0\n",
+                                     encoding="utf-8")
+        regen_site_artifacts(root)
+        check("改 go.mod 后生成物跟着变",
+              out.read_text(encoding="utf-8").strip() if out.exists() else "(缺)",
+              "pkg=v0.71.0")
+        (root / "site" / "scripts" / "gen_reference_pages.mjs").write_text("process.exit(1)\n",
+                                                                         encoding="utf-8")
+        ok3, note3 = regen_site_artifacts(root)
+        check("生成器失败必须判 False（⇒ 跳过该仓，不推红 PR）", ok3, False)
+        check("失败原因要带生成器路径", "gen_reference_pages.mjs" in note3, True)
+        empty = root / "empty-repo"
+        empty.mkdir()
+        ok4, note4 = regen_site_artifacts(empty)
+        check("无生成器 ⇒ ok=True", ok4, True)
+        check("无生成器 ⇒ 说明要说清", "无站点生成物" in note4, True)
+
+    if fails:
+        print("❌ 站点生成物自测失败：")
+        for f in fails:
+            print(f"   - {f}")
+        return 1
+    print("✅ 站点生成物自测通过（生成物出现 / 随 go.mod 变 / 生成器失败判 False / 无生成器无事发生）")
+    return 0
+
+
 def selftest() -> int:
     fails: list[str] = []
 
@@ -1066,6 +1179,9 @@ def selftest() -> int:
     if rc != 0:
         return rc
     rc = selftest_push_modes()
+    if rc != 0:
+        return rc
+    rc = selftest_site_regen()
     if rc != 0:
         return rc
     print("✅ bump_dep_floors 自测通过"
