@@ -71,6 +71,10 @@ class Finding:
     subject: str
     message: str
     hint: str | None = None
+    # 黄灯是否**允许**被 --fail-on-yellow 升级为失败（默认允许）。
+    # 有些黄灯是**瞬时竞态**（如「回执还在路上」的容忍窗）：把它升级为失败
+    # 等于把专门为「别误报」写的机制架空（#302）。这类黄灯标 escalatable=False。
+    escalatable: bool = True
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -87,8 +91,9 @@ class Report:
     def red(self, subject: str, message: str, hint: str | None = None) -> None:
         self.findings.append(Finding(RED, subject, message, hint))
 
-    def yellow(self, subject: str, message: str, hint: str | None = None) -> None:
-        self.findings.append(Finding(YELLOW, subject, message, hint))
+    def yellow(self, subject: str, message: str, hint: str | None = None,
+               escalatable: bool = True) -> None:
+        self.findings.append(Finding(YELLOW, subject, message, hint, escalatable))
 
     def info(self, subject: str, message: str, hint: str | None = None) -> None:
         self.findings.append(Finding(INFO, subject, message, hint))
@@ -117,6 +122,10 @@ class Report:
 
     def has_yellow(self) -> bool:
         return bool(self.yellows)
+
+    def has_escalatable_yellow(self) -> bool:
+        """是否存在**允许升级为失败**的黄灯（瞬时竞态类黄灯不计入）。"""
+        return any(f.escalatable for f in self.yellows)
 
     # -- 渲染 ------------------------------------------------------------
 
@@ -147,10 +156,14 @@ class Report:
         }, ensure_ascii=False, indent=2)
 
     def exit_code(self, fail_on_yellow: bool = False) -> int:
-        """红 ⇒ 1；仅黄 ⇒ 0（除非要求黄也失败）。"""
+        """红 ⇒ 1；仅黄 ⇒ 0（除非要求黄也失败）。
+
+        `--fail-on-yellow` 只升级**可升级**的黄灯（escalatable=True）：
+        「回执还在路上」这类瞬时竞态黄灯不升级——否则容忍窗被架空（#302）。
+        """
         if self.has_red():
             return 1
-        if fail_on_yellow and self.has_yellow():
+        if fail_on_yellow and self.has_escalatable_yellow():
             return 1
         return 0
 
@@ -183,6 +196,15 @@ def selftest() -> int:
     check("仅黄不失败", r.exit_code(), 0)
     check("黄可升级为失败", r.exit_code(fail_on_yellow=True), 1)
     check("黄计入计数", r.counts()[YELLOW], 1)
+
+    # 瞬时竞态黄灯：--fail-on-yellow 不得升级（#302）
+    soft = Report(title="容忍窗")
+    soft.findings.append(Finding(YELLOW, "x", "回执还没到（容忍窗内）",
+                                 "过了窗口才判红", escalatable=False))
+    check("软黄灯默认不失败", soft.exit_code(), 0)
+    check("软黄灯不被 --fail-on-yellow 升级", soft.exit_code(fail_on_yellow=True), 0)
+    soft.findings.append(Finding(YELLOW, "y", "真缺口（永久）", None))
+    check("混合黄灯时 --fail-on-yellow 仍可失败", soft.exit_code(fail_on_yellow=True), 1)
 
     r.red("b", "确认违规")
     check("有红则失败", r.exit_code(), 1)
