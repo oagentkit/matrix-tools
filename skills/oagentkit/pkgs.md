@@ -225,3 +225,4 @@
 | `trace` | — |
 | `agentiface` | — |
 | `preset` | 五形态标准装配（真装配非转发，ADR-004 落地面）：Simple/ReAct/Workflow/Multi/Long-running 各自默认口径——装配→会话→Run→Close 一体 |
+| `externalharness` | 外部 Coding Harness（Codex / Claude Code / OpenCode / 通用 CLI）执行装配面：把宿主 Adapter 接到 kernel delegate.Executor 契约上（Experimental） |
