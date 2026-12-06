@@ -551,6 +551,7 @@
         "cost",
         "deadline",
         "delegate",
+        "delegate/delegatetest",
         "delta",
         "dispatch",
         "drain",
@@ -588,6 +589,7 @@
         "worktree"
       ],
       "nestedPackageDirs": [
+        "delegate/delegatetest",
         "invocation/invocationtest",
         "taskboard/boardtest"
       ],
@@ -639,6 +641,7 @@
         "steer": "运行中接管五件套",
         "handoff": "跨进程交接契约（交接点/幂等键/回执地址/时限四问）",
         "delegate": "异构委托契约面",
+        "delegate/delegatetest": "delegate.Executor 共享契约测试套件（宿主把外部 Harness 适配器接进来跑同一套断言）",
         "ownership": "跨区域所有权权威（提交栅栏纯判据）",
         "coord": "Board/Store 适配形态约定（控制面/集群面共用）",
         "tenant": "多租户判据面：隔离/配额/权限上下文（数据面归宿主）",
