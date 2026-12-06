@@ -56,9 +56,9 @@
       "script": "gen_versions.py",
       "category": "needs-network",
       "reason": "完整执行要读各仓远端状态 ⇒ 联网 ⇒ 冒烟会超时",
-      "contentSha256": "d2ec1dfe0219f313bbafceb9d9709ad7c56a778e87eb76719486013dce104937",
-      "reviewedAt": "2026-11-13",
-      "reviewNote": "门面 v1.9.0 整仓退役联动改动（retired 登记 / 退役版 go.mod 零 require 口径）——不涉及联网取数形态，「完整执行要联网」的豁免理由仍成立 ⇒ 刷新哈希并留重审痕迹"
+      "contentSha256": "7b3585b317f234f6da034181f74700374c9de919f3c978d7a0b12d4c7178cc0d",
+      "reviewedAt": "2026-12-06",
+      "reviewNote": "#287 改动（importPath 透传 nestedPackageDirs + $pathRule 说明）不涉及取数形态；「完整执行要联网读各仓远端状态」的豁免理由仍成立 ⇒ 刷新哈希"
     },
     {
       "script": "verify_dep_floors.py",
