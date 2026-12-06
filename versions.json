@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 6,
   "moduleCount": 16,
-  "packageCount": 143,
+  "packageCount": 144,
   "modules": [
     {
       "repo": "textx",
@@ -6798,6 +6798,10 @@
         {
           "pkg": "delegate",
           "importPath": "github.com/yi-nology/goagent-kernel/delegate"
+        },
+        {
+          "pkg": "delegate/delegatetest",
+          "importPath": "github.com/yi-nology/goagent-kernel/delegate/delegatetest"
         },
         {
           "pkg": "delta",

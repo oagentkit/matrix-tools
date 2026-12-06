@@ -166,6 +166,7 @@
 | `cost` | 运行成本治理口径面 |
 | `deadline` | 会话级墙钟锚点（首轮认领写一次、续跑轮沿用） |
 | `delegate` | 异构委托契约面 |
+| `delegate/delegatetest` | delegate.Executor 共享契约测试套件（宿主把外部 Harness 适配器接进来跑同一套断言） |
 | `delta` | 增量节流的编排层：(kind,iteration) 键控 + 确定性收口（底座=runtime/pacer） |
 | `dispatch` | 改派失败面：三档分类 + 两级判定 + 改派环（可达性归上游 agent/dispatch） |
 | `drain` | 优雅排水：轮 ctx 与根 ctx 取消脱钩 + 在途轮收敛 |
