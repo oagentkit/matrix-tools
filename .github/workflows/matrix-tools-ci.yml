@@ -993,7 +993,7 @@ jobs:
         shell: bash
         run: >-
           python3 matrix-tools/scripts/verify_receipts.py
-          --ci --org oagentkit --scope-mode repo
+          --ci --org oagentkit --scope-mode repo --limit 1000 --fail-on-yellow
           --json-out receipts-report.json
 
       - name: 上传回执缺口报告

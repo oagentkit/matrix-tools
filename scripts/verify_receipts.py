@@ -465,8 +465,9 @@ def scan(repos: list[str],
         if len(issues) >= limit:
             findings.append(Finding(
                 YELLOW, repo,
-                f"取到的已关闭 issue 达到 limit={limit} 上限，可能被截断——没取到的那部分没被检查",
-                f"调高 --limit（当前 {limit}）"))
+                f"取到的已关闭 issue 已达 limit={limit} 条上限——更早的同仓 issue 未被检查"
+                f"（本次检查 {len(issues)} 条；此前批次因此少报过 152 条红，#295）",
+                f"调高 --limit（当前 {limit}；默认已覆盖现有各仓最大 347 条）"))
         findings.extend(judge_repo(repo, issues, exemptions.get(repo, set()),
                                    grace_minutes=grace_minutes, now=now))
 
@@ -759,6 +760,8 @@ def selftest() -> int:
     # ---- 8. 取到上限 ⇒ 判黄（可能被截断的那部分没被检查）
     truncated = scan(["llm"], {}, lambda repo: [{}] * 100, limit=100)
     check("截断判黄", _levels(truncated), [YELLOW])
+    check("截断文案带数字（#295：过去只有一句人话，机器读不到缺口规模）",
+          any(("100" in f.message and "152" in f.message) for f in truncated), True)
 
     # ---- 9. 缺口 A 的反证样本：commit message 关的单 + 零回执 ⇒ 判红
     commit_findings = scan(list(commit_snap.keys()), {},
@@ -900,8 +903,9 @@ def main() -> int:
                     help="离线跑：读一份 gh issue list 输出的 JSON 快照")
     ap.add_argument("--exemptions", default=str(DEFAULT_EXEMPTIONS),
                     help="显式豁免名单路径")
-    ap.add_argument("--limit", type=int, default=100,
-                    help="每仓最多取多少条已关闭 issue（取到上限判黄）")
+    ap.add_argument("--limit", type=int, default=1000,
+                    help="每仓最多取多少条已关闭 issue（取到上限判黄——更早的 issue 不会被检查，"
+                         "别当成「没有缺口」；默认 1000 覆盖现有各仓最大 347 条）")
     ap.add_argument("--scope-mode", choices=SCOPE_MODES, default=DEFAULT_SCOPE_MODE,
                     help="非 PR 事件（push / 定时 / 手动）的范围口径："
                          "matrix = 全矩阵（默认＝旧行为）；"
