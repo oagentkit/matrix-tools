@@ -8402,7 +8402,7 @@
       "repo": "goagent-runtime",
       "url": "https://github.com/yi-nology/goagent-runtime",
       "tier": 5,
-      "latest": "v0.10.0",
+      "latest": "v0.11.0",
       "packages": [
         {
           "pkg": "chat",
@@ -8676,6 +8676,42 @@
               "dep": "github.com/oagentkit/agent",
               "from": "v0.16.0",
               "to": "v0.17.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.11.0",
+          "date": "2026-12-06",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/agent",
+              "from": "v0.17.0",
+              "to": "v0.17.1"
+            },
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.30.0",
+              "to": "v0.30.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.40.0",
+              "to": "v0.43.2"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.12.1",
+              "to": "v0.15.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.61.5",
+              "to": "v0.71.0"
+            },
+            {
+              "dep": "github.com/yi-nology/goagent-kernel",
+              "from": "v0.80.0",
+              "to": "v0.81.1"
             }
           ]
         }
