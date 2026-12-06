@@ -141,8 +141,29 @@ def compat_shells(matrix: Path) -> dict[str, set[str]]:
     return out
 
 
+def test_only_packages(matrix: Path) -> dict[str, set[str]]:
+    """modules.json 的 testOnlyPackages 段 → {仓名: 测试专用目录相对路径集合}。
+
+    这些目录**是** Go 包（go list 列为包、go test 会跑它们），但**不可被
+    import**——只有 _test.go，编译器报「no non-test Go files in <dir>」。
+    它们不是库包：登记进矩阵会发布一条机器照着 import 就编译失败的路径；
+    不登记 ⇒ 本门禁会把它报成幽灵包（它确实在仓里、确实不在 packages 里）。
+
+    ⇒ 显式声明段是两条同时成立的唯一形态：「矩阵登记的包必须可 import」
+    +「仓里的测试目录仍要被人看见」。段缺失 ⇒ 零豁免（fail-closed）。
+    """
+    out: dict[str, set[str]] = {}
+    data = json.loads(matrix.read_text(encoding="utf-8"))
+    for entry in data.get("testOnlyPackages") or []:
+        repo, path = entry.get("repo"), entry.get("path")
+        if repo and path:
+            out.setdefault(repo, set()).add(path)
+    return out
+
+
 def judge(base: Path, declared: dict[str, set[str]],
-          defer: dict[str, set[str]] | None = None
+          defer: dict[str, set[str]] | None = None,
+          test_only: dict[str, set[str]] | None = None
           ) -> tuple[list[str], dict[str, list[str]], dict[str, list[str]],
                      dict[str, list[str]], int, list[str]]:
     """判定本体。
@@ -157,10 +178,12 @@ def judge(base: Path, declared: dict[str, set[str]],
     抽成独立函数是为了能离线自测——判据必须能对着**故意造坏**的样本跑。
     """
     defer = defer or {}
+    test_only = test_only or {}
     bad: list[str] = []
     ghosts: dict[str, list[str]] = {}
     missings: dict[str, list[str]] = {}
     deferred: dict[str, list[str]] = {}
+    testonly_deferred: dict[str, list[str]] = {}
     checked = 0
     skipped: list[str] = []
     for repo, pkgs in sorted(declared.items()):
@@ -177,18 +200,27 @@ def judge(base: Path, declared: dict[str, set[str]],
         # 兼容壳暂缓按**完整相对路径**匹配（窄口：不是整仓豁免——
         # 同仓其它未登记目录照报，壳路径多出来一层也不算）
         shells = defer.get(repo, set())
+        # 测试专用目录（testOnlyPackages 段登记）：不是库包，不算幽灵；
+        # 但**可见**——单独列出，不静默跳过（两类暂缓分开报，标签要说准）。
+        tonly = test_only.get(repo, set())
         held = sorted(rel for rel in raw_ghost if rel in shells)
-        ghost = sorted(rel for rel in raw_ghost if rel not in shells)
+        tonly_held = sorted(rel for rel in raw_ghost
+                            if rel in tonly and rel not in shells)
+        ghost = sorted(rel for rel in raw_ghost
+                       if rel not in shells and rel not in tonly)
         missing = sorted(pkgs - actual_names)
         if held:
             deferred[repo] = held
+        if tonly_held:
+            testonly_deferred[repo] = tonly_held
         if ghost or missing:
             bad.append(repo)
             if ghost:
                 ghosts[repo] = ghost
             if missing:
                 missings[repo] = missing
-    return bad, ghosts, missings, deferred, checked, skipped
+    return (bad, ghosts, missings, deferred, checked, skipped,
+            testonly_deferred)
 
 
 def selftest() -> int:
@@ -281,7 +313,7 @@ def selftest() -> int:
 
         declared = declared_packages(matrix)
         defer = compat_shells(matrix)
-        bad, ghosts, missings, held, checked, skipped = judge(base, declared, defer)
+        bad, ghosts, missings, held, checked, skipped, _ = judge(base, declared, defer)
 
         # ① 普通幽灵包
         check("① 普通幽灵包被报出", "ghostplain" in ghosts.get("beta", []), True)
@@ -308,21 +340,60 @@ def selftest() -> int:
         check("⑥ 不一致名单恰好 alpha+beta", sorted(bad), ["alpha", "beta"])
 
         # ⑨ fail-closed：defer 为空（compatShells 段被删）⇒ 兼容壳立刻变回真幽灵
-        bad_nc, ghosts_nc, _, held_nc, _, _ = judge(base, declared, {})
+        bad_nc, ghosts_nc, _, held_nc, _, _, _ = judge(base, declared, {})
         check("⑨ 无豁免时兼容壳报幽灵", "shell" in ghosts_nc.get("delta", []), True)
         check("⑨ 无豁免时暂缓清单为空", held_nc, {})
 
         # ④ 反向样本：把 beta/core 删掉 ⇒ 「登记了但仓里没有」必须报出
         (base / "beta" / "core" / "p.go").unlink()
         (base / "beta" / "core").rmdir()
-        bad2, _, missings2, _, _, _ = judge(base, declared, defer)
+        bad2, _, missings2, _, _, _, _ = judge(base, declared, defer)
         check("④ 登记了但仓里没有 → 报出", "core" in missings2.get("beta", []), True)
         check("④ 该仓判为不一致", "beta" in bad2, True)
+
+        # ⑩ 测试专用目录（testOnlyPackages 段登记）：不是库包 ⇒ 不算幽灵；
+        #    未登记 ⇒ 照报（fail-closed：豁免必须窄口、必须显式）
+        mk("delta", "onlytest", "package onlytest\n", "t_test.go")
+        matrix.write_text(json.dumps({"modules": [
+            {"repo": "alpha", "packages": ["alpha", "alpha/core"], "tier": 0},
+            {"repo": "beta", "packages": ["beta/core"], "tier": 0},
+            {"repo": "delta", "packages": ["delta/core"], "tier": 0},
+            {"repo": "gamma", "packages": ["gamma/core"], "tier": 0},
+        ], "compatShells": [
+            {"repo": "alpha", "path": "shell",
+             "module": "github.com/oagentkit/alpha/shell",
+             "until": "v0.2.0", "removedIn": "v0.3.0"},
+            {"repo": "delta", "path": "shell",
+             "module": "github.com/oagentkit/delta/shell",
+             "until": "v0.2.0", "removedIn": "v0.3.0"},
+        ], "testOnlyPackages": [
+            {"repo": "delta", "path": "onlytest",
+             "module": "github.com/oagentkit/delta/onlytest",
+             "reason": "只有 _test.go 的测试专用目录"},
+        ]}, ensure_ascii=False), encoding="utf-8")
+        tonly = test_only_packages(matrix)
+        check("⑩ testOnlyPackages 登记项被解析", tonly.get("delta"), {"onlytest"})
+        check("⑩ 无 testOnlyPackages 段 ⇒ 零豁免（fail-closed）",
+              test_only_packages(nomatrix), {})
+        declared10 = declared_packages(matrix)
+        defer10 = compat_shells(matrix)
+        (bad10, ghosts10, _, held10, _, _,
+         tonly_held10) = judge(base, declared10, defer10, tonly)
+        check("⑩ 已登记的测试专用目录不判幽灵",
+              "onlytest" in ghosts10.get("delta", []), False)
+        check("⑩ 已登记的测试专用目录不算兼容壳",
+              sorted(held10.get("delta", [])), ["shell"])
+        check("⑩ 已登记的测试专用目录单独可见",
+              sorted(tonly_held10.get("delta", [])), ["onlytest"])
+        # 未登记的测试专用目录 ⇒ 照报（豁免必须窄口）
+        bad10b, ghosts10b, _, _, _, _, _ = judge(base, declared10, defer10, {})
+        check("⑩ 未登记的测试专用目录照报幽灵",
+              "onlytest" in ghosts10b.get("delta", []), True)
 
         # ⑤ 一个仓都没查到 ⇒ 不得显示全绿（main 里判红）
         empty = base / "empty"
         empty.mkdir()
-        bad3, _, _, _, checked3, _ = judge(empty, declared, defer)
+        bad3, _, _, _, checked3, _, _ = judge(empty, declared, defer)
         check("⑤ 一个仓都没查到 → checked==0", checked3, 0)
         check("⑤ 一个仓都没查到 → 判为不一致", bool(bad3) or checked3 == 0, True)
 
@@ -368,6 +439,13 @@ def main() -> int:
         for repo in sorted(defer):
             print(f"  {repo:<12} ⏳ {sorted(defer[repo])}")
         print()
+    tonly = test_only_packages(matrix)
+    if tonly:
+        print("测试专用目录（modules.json testOnlyPackages 段登记，#300；"
+              "是 Go 包但不可被 import ⇒ 不是库包、不登记进矩阵）:")
+        for repo in sorted(tonly):
+            print(f"  {repo:<12} 🧪 {sorted(tonly[repo])}")
+        print()
 
     declared = declared_packages(matrix)
     root = Path(args.root).expanduser().resolve()
@@ -383,11 +461,15 @@ def main() -> int:
           f"{sum(len(v) for v in declared.values())} 包")
     print(f"各仓目录: {base}\n")
 
-    bad, ghosts, missings, deferred, checked, skipped = judge(base, declared, defer)
+    (bad, ghosts, missings, deferred, checked, skipped,
+     testonly_deferred) = judge(base, declared, defer, tonly)
     for repo in skipped:
         print(f"  {repo:<12} ⏭  工作目录不存在（跳过）：{base / repo}")
     for repo in sorted(deferred):
         print(f"  {repo:<12} ⏳ 兼容壳暂缓（compatShells 登记）: {deferred[repo]}")
+    for repo in sorted(testonly_deferred):
+        print(f"  {repo:<12} 🧪 测试专用目录暂缓（testOnlyPackages 登记）:"
+              f" {testonly_deferred[repo]}")
     for repo in bad:
         print(f"  {repo:<12} ⚠️")
         if repo in ghosts:

@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 6,
   "moduleCount": 16,
-  "packageCount": 144,
+  "packageCount": 143,
   "modules": [
     {
       "repo": "textx",
@@ -6941,10 +6941,6 @@
         {
           "pkg": "worktree",
           "importPath": "github.com/yi-nology/goagent-kernel/worktree"
-        },
-        {
-          "pkg": "worker/faultmatrix",
-          "importPath": "github.com/yi-nology/goagent-kernel/worker/faultmatrix"
         }
       ],
       "matrixDeps": [
@@ -8387,15 +8383,18 @@
         },
         {
           "pkg": "bridge/llmchat",
-          "importPath": "github.com/yi-nology/goagent-runtime/bridge/llmchat"
+          "importPath": "github.com/yi-nology/goagent-runtime/bridge/llmchat",
+          "module": "github.com/yi-nology/goagent-runtime/bridge"
         },
         {
           "pkg": "bridge/einotool",
-          "importPath": "github.com/yi-nology/goagent-runtime/bridge/einotool"
+          "importPath": "github.com/yi-nology/goagent-runtime/bridge/einotool",
+          "module": "github.com/yi-nology/goagent-runtime/bridge"
         },
         {
           "pkg": "bridge/einochat/convert",
-          "importPath": "github.com/yi-nology/goagent-runtime/bridge/einochat/convert"
+          "importPath": "github.com/yi-nology/goagent-runtime/bridge/einochat/convert",
+          "module": "github.com/yi-nology/goagent-runtime/bridge"
         },
         {
           "pkg": "trace",
@@ -8451,6 +8450,27 @@
         "modernc.org/libc",
         "modernc.org/mathutil",
         "modernc.org/memory"
+      ],
+      "nestedModules": [
+        {
+          "module": "github.com/yi-nology/goagent-runtime/bridge",
+          "url": "https://github.com/yi-nology/goagent-runtime",
+          "latest": "bridge/v0.2.0",
+          "packages": [
+            {
+              "pkg": "bridge/llmchat",
+              "importPath": "github.com/yi-nology/goagent-runtime/bridge/llmchat"
+            },
+            {
+              "pkg": "bridge/einotool",
+              "importPath": "github.com/yi-nology/goagent-runtime/bridge/einotool"
+            },
+            {
+              "pkg": "bridge/einochat/convert",
+              "importPath": "github.com/yi-nology/goagent-runtime/bridge/einochat/convert"
+            }
+          ]
+        }
       ],
       "floorBumps": [
         {

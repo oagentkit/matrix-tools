@@ -585,14 +585,12 @@
         "trajectory",
         "watchdog",
         "worker",
-        "worktree",
-        "worker/faultmatrix"
+        "worktree"
       ],
-        "nestedPackageDirs": [
-          "invocation/invocationtest",
-          "taskboard/boardtest",
-          "worker/faultmatrix"
-        ],
+      "nestedPackageDirs": [
+        "invocation/invocationtest",
+        "taskboard/boardtest"
+      ],
       "heavyDeps": [
         "github.com/dop251/goja",
         "github.com/santhosh-tekuri/jsonschema/v6",
@@ -652,8 +650,7 @@
         "hookengine": "hook 匹配/超时/fail-closed 裁决判据（传输协议归上游 runtime/hookx）",
         "skilldisclose": "技能披露三信号确定性挑选（与 skillkit/skill 邻接）",
         "worktree": "工作区冲突判据（声明面）",
-        "archcheck": "架构门禁执行体（可被宿主复用：policy 声明面→逐条判定）",
-        "worker/faultmatrix": "故障注入矩阵本体（NetworkPolicy/PG HA 等真环境判据；CI 提供环境后由宿主测试入口执行）"
+        "archcheck": "架构门禁执行体（可被宿主复用：policy 声明面→逐条判定）"
       },
       "dependsOn": [
         "guardx",
@@ -689,12 +686,33 @@
         "agentiface",
         "preset"
       ],
-        "nestedPackageDirs": [
-          "storage/sqlitestore",
-          "bridge/llmchat",
-          "bridge/einotool",
-          "bridge/einochat/convert"
-        ],
+      "nestedPackageDirs": [
+        "storage/sqlitestore",
+        "bridge/llmchat",
+        "bridge/einotool",
+        "bridge/einochat/convert"
+      ],
+      "nestedModules": [
+        {
+          "path": "bridge",
+          "module": "github.com/yi-nology/goagent-runtime/bridge",
+          "desc": "LLM SDK 边嵌套模块（llm → cloudwego/eino 只出现在 bridge 内，主 module 零 LLM SDK import，ADR-0003）——独立版本线：嵌套模块打 bridge/vX.Y.Z tag；主仓 vX.Y.Z 的模块 zip **不含** bridge 目录（Go 模块 zip 排除嵌套 module 目录），故这些包的版本线必须经 packages[].module 指回本模块，否则机器按仓级版本取包必然失败（module v0.10.0 found, but does not contain package）",
+          "packages": [
+            {
+              "pkg": "bridge/llmchat",
+              "importPath": "github.com/yi-nology/goagent-runtime/bridge/llmchat"
+            },
+            {
+              "pkg": "bridge/einotool",
+              "importPath": "github.com/yi-nology/goagent-runtime/bridge/einotool"
+            },
+            {
+              "pkg": "bridge/einochat/convert",
+              "importPath": "github.com/yi-nology/goagent-runtime/bridge/einochat/convert"
+            }
+          ]
+        }
+      ],
       "heavyDeps": [
         "github.com/jackc/pgx/v5",
         "modernc.org/sqlite"
@@ -1139,6 +1157,14 @@
       "module": "github.com/oagentkit/toolgate/invoke",
       "until": "v0.16.0",
       "removedIn": "v0.17.0"
+    }
+  ],
+  "testOnlyPackages": [
+    {
+      "repo": "goagent-kernel",
+      "path": "worker/faultmatrix",
+      "module": "github.com/yi-nology/goagent-kernel/worker/faultmatrix",
+      "reason": "故障注入矩阵本体——只有 _test.go 的**测试专用目录**：go list 把它列为包、go test 会跑它，但它**不可被 import**（编译器报 no non-test Go files in <dir>）⇒ 不是库包，登记进矩阵会发布一条机器照着 import 就编译失败的 importPath（issue matrix-tools#300）"
     }
   ],
   "droppedPackages": [
