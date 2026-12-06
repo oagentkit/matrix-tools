@@ -24,9 +24,9 @@
       "script": "gen_docs.py",
       "category": "outward-side-effect",
       "reason": "--out-root 的默认值硬编码了个人绝对路径 ⇒ 在别人机器上会**真的写到那个路径** ⇒ 永不声明",
-      "contentSha256": "6bbcc02301757da6c09bafb1a9647fcc9159a9b342480ffcca57cafdc6889cfc",
-      "reviewedAt": "2026-11-01",
-      "reviewNote": "首次登记"
+      "contentSha256": "48295b204dce7050dd182fd873d21c1de61a7e2d32ecc2185366559b59436ca8",
+      "reviewedAt": "2026-12-06",
+      "reviewNote": "重审：#240 起的生成区标记改动不引入可冒烟面；--out-root 默认值仍是个人绝对路径 ⇒ 跑一次会真的写到那个路径，豁免理由仍成立 ⇒ 刷新哈希"
     },
     {
       "script": "gh_push_branch.py",
@@ -48,9 +48,9 @@
       "script": "release.py",
       "category": "outward-side-effect",
       "reason": "会真的发版（打 tag / 建 Release）⇒ 永不声明",
-      "contentSha256": "98949d3cbe5e8568356d7c5ec86f528b9dddde6cfc4145da259a6cd4a8a80d03",
-      "reviewedAt": "2026-11-10",
-      "reviewNote": "重审：#193 改动（加本地 tag 新鲜度门 + doctor 连续性）不引入冒烟可跑面——仍会真发版 ⇒ 理由仍成立，刷新哈希"
+      "contentSha256": "86a2abbefe3fc2e3cd5e8bbc0f1f5f460a2912ee9aa9da03cbfe7a25096c65fe",
+      "reviewedAt": "2026-12-06",
+      "reviewNote": "重审：仍会真的发版（打 tag / 建 Release，含本地 tag 新鲜度门与 doctor 连续性）⇒ 豁免理由仍成立 ⇒ 刷新哈希"
     },
     {
       "script": "gen_versions.py",
