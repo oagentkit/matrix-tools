@@ -6773,7 +6773,7 @@
       "repo": "goagent-kernel",
       "url": "https://github.com/yi-nology/goagent-kernel",
       "tier": 4,
-      "latest": "v0.81.0",
+      "latest": "v0.81.1",
       "packages": [
         {
           "pkg": "archcheck",
