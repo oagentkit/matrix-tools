@@ -75,7 +75,8 @@ def gomod_text(root: str | None, org: str | None, repo: str) -> str | None:
     return None
 
 
-def dep_floor(root: str | None, org: str | None, repo: str) -> list[str]:
+def dep_floor(root: str | None, org: str | None, repo: str,
+              matrix_repos: set[str] | None = None) -> list[str]:
     """某仓的重量级第三方依赖（消费者 import 它任一包就会被拖进来的那些）。
 
     口径：**direct + indirect 全部** —— Go 的依赖面按 module 结算，
@@ -88,7 +89,7 @@ def dep_floor(root: str | None, org: str | None, repo: str) -> list[str]:
     text = gomod_text(root, org, repo)
     if not text:
         return []
-    return verify_dep_floor.floor_of(verify_dep_floor.requires(text))
+    return verify_dep_floor.floor_of(verify_dep_floor.requires(text), matrix_repos)
 
 
 def build_breaking_index(root: str | None, org: str | None, repo: str) -> list[dict]:
@@ -184,6 +185,10 @@ def main() -> int:
 
     data = json.loads(Path(args.matrix).read_text(encoding="utf-8"))
     org = args.org or data.get("defaultOrg")
+    # 矩阵内仓名集合：depFloor 不得把矩阵内模块（org 可换位）记成第三方（#293）
+    matrix_repos = {m.get("repo") for m in data.get("modules", []) if m.get("repo")}
+    matrix_repos.update(r.get("repo") for r in data.get("infraRepos", [])
+                        if r.get("repo") and r.get("goModule"))
 
     out = {
         "$comment": "oagentkit 版本矩阵（机器可读）。由 matrix-tools/scripts/gen_versions.py 生成，勿手改。",
@@ -269,7 +274,7 @@ def main() -> int:
             ],
             "breakingIndex": build_breaking_index(args.root, args.org if args.org else org, repo),
             # 地板：import 本仓任一包会被拖进消费方模块图的重量级第三方依赖
-            "depFloor": dep_floor(args.root, args.org if args.org else org, repo),
+            "depFloor": dep_floor(args.root, args.org if args.org else org, repo, matrix_repos),
         }
         if nested:
             mod["nestedModules"] = [
@@ -302,7 +307,7 @@ def main() -> int:
             "retiring": True,
             "breakingIndex": build_breaking_index(args.root, args.org if args.org else org, repo),
             # 地板：import 本仓任一包会被拖进消费方模块图的重量级第三方依赖
-            "depFloor": dep_floor(args.root, args.org if args.org else org, repo),
+            "depFloor": dep_floor(args.root, args.org if args.org else org, repo, matrix_repos),
         }
         # 退役登记（agentkit v1.9.0 整仓退役）：retired 字段透传 modules.json 的
         # 单一数据源，供门面族守卫（symbols / release 等）豁免墓碑形态。

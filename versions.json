@@ -8435,7 +8435,6 @@
       ],
       "depFloor": [
         "github.com/jackc/pgx/v5",
-        "github.com/yi-nology/goagent-kernel",
         "modernc.org/sqlite",
         "github.com/dustin/go-humanize",
         "github.com/google/uuid",
