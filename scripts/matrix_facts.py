@@ -279,13 +279,21 @@ def _scan_imports_via_go_list(root: Path) -> tuple[set[str], str | None]:
     **测试依赖也取**：`.TestImports` / `.XTestImports` 一并计入。
     只在 _test.go 里 import 的模块，同样要进 go.mod 的 require，
     同样进消费方的模块图 —— 漏掉它会把「测试专用依赖」误判成「陈旧声明」。
+
+    模块边界（#290）：取数一律 `GOWORK=off`。宿主工作区的 `go.work` 可能
+    只 `use` 了别的仓（开发者与 CI 侧都常见）⇒ `go list` 报
+    `directory prefix . does not contain modules listed in go.work`；
+    带 `-e` 时该错误被吞成 **exit 0 + 空输出**，会被误诊成「仓里没有包」。
+    与 verify_go_floor.py 同口径：模块自身 go.mod 说了算，不由外部 workspace 决定。
     """
+    env = dict(os.environ)
+    env["GOWORK"] = "off"
     try:
         proc = subprocess.run(
             ["go", "list", "-e", "-f",
              "{{join .Imports \"\\n\"}}\n{{join .TestImports \"\\n\"}}\n{{join .XTestImports \"\\n\"}}",
              "./..."],
-            cwd=str(root), capture_output=True, text=True, timeout=180,
+            cwd=str(root), capture_output=True, text=True, timeout=180, env=env,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return set(), f"go list 调用失败: {exc}"
@@ -293,7 +301,12 @@ def _scan_imports_via_go_list(root: Path) -> tuple[set[str], str | None]:
         return set(), f"go list 退出码 {proc.returncode}: {proc.stderr.strip()[:200]}"
     imports = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
     if not imports:
-        return set(), "go list 未返回任何 import（仓内可能没有包）"
+        # 空输出 ≠ 仓里没有包：错误可能只在 stderr（`-e` 吞掉退出码后的典型形态）。
+        # 有 stderr 就把它作为失败原因带出去，不再给「可能没有包」这种与事实相反的诊断。
+        stderr = proc.stderr.strip()
+        if stderr:
+            return set(), f"go list 空输出（stderr: {stderr[:200]}）"
+        return set(), "go list 未返回任何 import（仓内没有 .go 包）"
     return imports, None
 
 
