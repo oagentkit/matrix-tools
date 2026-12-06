@@ -157,6 +157,8 @@
 | 子包 | 用途 |
 |---|---|
 | `archcheck` | 架构门禁执行体（可被宿主复用：policy 声明面→逐条判定） |
+| `artifact` | 产物完整性契约面（K-04）：Digest/Ref 不可变引用、WorkspaceRevision、Manifest 清单、Lineage 血缘、RegisteredEvent 形状——只给契约与判据，不存内容 |
+| `artifact/artifacttest` | artifact 解析器的共享契约套件：读出内容须与引用摘要相符、未知引用 fail-closed（显式接入＝声明满足契约） |
 | `backend` | 任务式执行后端契约（EgressEnforcer/Capable/Spec） |
 | `checkpoint` | 编排续跑契约：进度快照 + CAS + 「续跑而非重放」恢复判定 |
 | `commitgate` | 环节终态独占提交闸（凭令牌放闸/释放） |
@@ -188,10 +190,13 @@
 | `raceprobe` | race 门禁失败形态判定（纯函数层） |
 | `reconcile` | 启动对账/归因收敛 |
 | `retryplan` | 重试处置决策：幂等键重放 vs 原样重发的编排级合成（判据=上游 toolfail） |
+| `runner` | 执行体能力声明与确定性匹配契约（K-05）：Descriptor/Requirements/Match——缺能力/隔离不足/配额不足/亲和冲突四类原因全可判 |
+| `runner/runnertest` | runner 选择器的共享契约套件：四类拒绝可判、亲和命中、无候选可判、同输入选择确定 |
 | `scheduling` | Agent 调度判据面：优先级/加权公平/配额/背压（纯函数，不做队列不做执行） |
 | `sideeffect` | 副作用「至多一次」跨进程契约：幂等键 + 租约 + 栅栏令牌 + 结果未知态 |
 | `sidetest` | sideeffect.Store 共享契约测试套件（宿主存储实现跑同一套断言） |
 | `skilldisclose` | 技能披露三信号确定性挑选（与 skillkit/skill 邻接） |
+| `sop` | 版本化 SOP 执行契约（非执行引擎）：定义/版本/运行/步骤尝试四层身份 + 五类节点 + 确定性计划 + 失败策略 |
 | `statemachine` | 环节状态机：条件迁移的纯函数件 |
 | `steer` | 运行中接管五件套 |
 | `taskboard` | 多 agent 任务板：DAG 依赖 + 认领租约 + 接管代次（boardtest 契约套件随行） |
@@ -226,3 +231,11 @@
 | `agentiface` | — |
 | `preset` | 五形态标准装配（真装配非转发，ADR-004 落地面）：Simple/ReAct/Workflow/Multi/Long-running 各自默认口径——装配→会话→Run→Close 一体 |
 | `externalharness` | 外部 Coding Harness（Codex / Claude Code / OpenCode / 通用 CLI）执行装配面：把宿主 Adapter 接到 kernel delegate.Executor 契约上（Experimental） |
+| `artifactstore` | 产物存储 SPI（Runtime 装配层 R-04）：判据归 kernel artifact，落库形态由适配器选 |
+| `artifactstore/artifactstoretest` | artifactstore 存储适配器的共享契约套件：摘要相符 + 未知引用 fail-closed |
+| `artifactstore/localfs` | 产物存储 SPI 的本地文件系统适配器（参考实现） |
+| `artifactstore/s3` | 产物存储 SPI 的对象存储（S3）适配器——独立版本线的嵌套模块 |
+| `control` | 会话控制面装配：指令先落地、安全点消费、存储版本+运行代次双条件 CAS、指令 ID 幂等、进程重启后未消费指令可恢复 |
+| `profile` | Agent Execution Profile 契约与装配接口：一份版本化声明，Runtime/Cluster/Remote/SessionOptions 四种配置面共用 |
+| `workflow` | 定步流程执行器装配层：身份+生命周期+持久化+变量+组合；控制流复用 oekit/workflow（不实现第二套流程引擎） |
+| `workspace` | Workspace 生命周期装配：task/run/session/shared-readonly/isolated-writable 五类作用域挂到会话驻留面 |
