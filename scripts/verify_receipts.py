@@ -431,7 +431,8 @@ def judge_repo(repo: str, issues: list[dict], exemptions: set[int],
                 f"被 {_closer_label(issue)} 自动关闭，回执还没到"
                 f"（关单后 {grace_minutes} 分钟内，可能还在路上）",
                 "回执是合并之后才补的（要等 CI 出结论、要打 tag）；"
-                "过了容忍窗还没补上，下一轮就判红"))
+                "过了容忍窗还没补上，下一轮就判红",
+                escalatable=False))
             continue
 
         findings.append(Finding(
