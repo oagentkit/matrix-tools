@@ -59,7 +59,11 @@ import repo_meta  # noqa: E402  取数与 tag 判定的唯一实现
 # 判作「第一方」的 module path 前缀。oekit 与 oagentkit 同属一个团队的 org
 # （oagentkit 的模块大量以 oekit/pkg、oekit/concurrency 为基座），
 # 所以它的 tag 漂移与 oagentkit 内部漂移是同一个故障模式，一并纳入。
-DEFAULT_ORGS = ("github.com/oagentkit/", "github.com/oekit/")
+# 第一方 org 前缀。第三项 yi-nology 是 **org 回迁**的结果（goagent-kernel /
+# goagent-runtime 迁回后 module path 是 github.com/yi-nology/...，仍是矩阵内仓）：
+# 缺了它，这两个仓的第一方依赖会**静默跳过**——既不报落后，也不列「判不了」
+# （#293：goagent-runtime 的 goagent-kernel 依赖实测被漏掉）。
+DEFAULT_ORGS = ("github.com/oagentkit/", "github.com/oekit/", "github.com/yi-nology/")
 
 # 依赖级 tag 缓存：一次扫描里同一依赖只读一次远端（#194-③ 判据稳定性）。
 # reset_tag_cache() 负责复位（selftest / 多轮扫描）。

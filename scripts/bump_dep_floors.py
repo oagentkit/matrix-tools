@@ -64,11 +64,13 @@ import repo_meta  # noqa: E402  事实层：远端 tag / 版本排序
 
 # 第一方模块前缀（**本文件自己的实现**，不 import 门禁的判定函数）。
 #
-# 为什么只认这两个 org：矩阵自己的模块（github.com/oagentkit/*）与基座
-# （github.com/oekit/*，oagentkit 的模块大量以 oekit/pkg、oekit/concurrency
-# 为基座）。第三方依赖（eino、mcp-go…）**不归本工具管** —— 升级它们是另一件事
+# 认三个 org：矩阵自己的模块（github.com/oagentkit/*）、基座（github.com/oekit/*，
+# oagentkit 的模块大量以 oekit/pkg、oekit/concurrency 为基座），以及
+# **org 回迁后的矩阵内仓**（goagent-kernel / goagent-runtime 的 module path 是
+# github.com/yi-nology/*——不认它，这条依赖对抬地板工具完全不可见，#293）。
+# 第三方依赖（eino、mcp-go…）**不归本工具管** —— 升级它们是另一件事
 # （会牵动 go 指令地板与 API 兼容性），不该混在「追地板」里。
-FIRST_PARTY_OWNERS = ("oagentkit", "oekit")
+FIRST_PARTY_OWNERS = ("oagentkit", "oekit", "yi-nology")
 
 # 模块路径 → (owner, repo)；取不到就返回 None。
 _MODULE_RE = re.compile(r"^github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)$")

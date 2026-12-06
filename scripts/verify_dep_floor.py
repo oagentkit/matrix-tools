@@ -162,7 +162,23 @@ def requires(gomod_text: str) -> list[tuple[str, bool]]:
     return out
 
 
-def floor_of(reqs: list[tuple[str, bool]]) -> list[str]:
+def _is_matrix_dep(dep: str, matrix_repos: set[str] | None) -> bool:
+    """dep 是否本矩阵内仓（按**仓名**归属，org 可换位）。
+
+    goagent-kernel / goagent-runtime 回迁 yi-nology 后仍是矩阵内仓：
+    `github.com/yi-nology/goagent-kernel` 不得被当成第三方重依赖写进
+    `depFloor`，也不得让 tier0/tier1 因为依赖它而误判红（#293）。
+    唯一实现，floor_of 与 third_party_of 共用（两条口径对「谁是矩阵内仓」
+    必须同源——此前一个有一个没有，各自看起来都正常）。
+    """
+    if not matrix_repos:
+        return False
+    m = re.match(r"^github\.com/[a-z0-9-]+/([a-z][a-z0-9-]*)$", dep)
+    return bool(m and m.group(1) in matrix_repos)
+
+
+def floor_of(reqs: list[tuple[str, bool]],
+             matrix_repos: set[str] | None = None) -> list[str]:
     """重量级第三方依赖（地板清单）——本仓地板口径的唯一实现。
 
     排除第一方矩阵内仓（看层位，不看地板）与基座白名单；
@@ -192,6 +208,8 @@ def floor_of(reqs: list[tuple[str, bool]]) -> list[str]:
     floor: list[str] = []
     for dep, indirect in reqs:
         if dep.startswith(FIRST_PARTY_PREFIX):
+            continue
+        if _is_matrix_dep(dep, matrix_repos):
             continue
         if dep in ALLOWED:
             continue
@@ -229,27 +247,28 @@ def third_party_of(reqs: list[tuple[str, bool]],
         # 矩阵内模块按**仓名**归属（org 可换位：goagent-kernel/runtime 回迁
         # yi-nology 后 github.com/yi-nology/<repo> 仍是矩阵内——否则会被误判
         # 第三方要求登记 heavyDeps）。
-        if matrix_repos:
-            m = re.match(r"^github\.com/[a-z0-9-]+/([a-z][a-z0-9-]*)$", dep)
-            if m and m.group(1) in matrix_repos:
-                continue
+        if _is_matrix_dep(dep, matrix_repos):
+            continue
         if not indirect:
             out.append(dep)
     return out
 
 
 def check_module(repo: str, tier: int | None,
-                 reqs: list[tuple[str, bool]]) -> tuple[list[str], list[str]]:
+                 reqs: list[tuple[str, bool]],
+                 matrix_repos: set[str] | None = None) -> tuple[list[str], list[str]]:
     """→ (问题列表, 地板清单[整条 require 的重量级第三方])
 
     tier=None 表示「不按层位判红，只记账」——门面仓（agentkit）没有层位概念，
     它只作为地板的**事实陈述**被记录与对账。
     """
     problems: list[str] = []
-    floor = floor_of(reqs)
+    floor = floor_of(reqs, matrix_repos)
     if tier is not None and tier <= 1:
         for dep, _ in reqs:
             if dep.startswith(FIRST_PARTY_PREFIX) or dep in ALLOWED:
+                continue
+            if _is_matrix_dep(dep, matrix_repos):
                 continue
             problems.append(
                 f"{repo}(tier{tier}) 依赖重量级第三方 `{dep}` —— "
@@ -257,6 +276,8 @@ def check_module(repo: str, tier: int | None,
     elif tier is not None and not HEAVY_OK_AT_TIER2:
         for dep, _ in reqs:
             if dep.startswith(FIRST_PARTY_PREFIX) or dep in ALLOWED:
+                continue
+            if _is_matrix_dep(dep, matrix_repos):
                 continue
             problems.append(f"{repo}(tier{tier}) 依赖 `{dep}`")
     return problems, floor
@@ -371,6 +392,8 @@ def main() -> int:
     problems: list[str] = []
     checked = 0
     report: list[tuple[str, int | None, list[str]]] = []
+    # 矩阵内仓名集合：floor_of / check_module / third_party_of 共用同一判据
+    matrix_repos = {m.get("repo") for m in data.get("modules", []) if m.get("repo")}
     for repo, tier in targets:
         if args.root:
             p = Path(args.root) / repo / "go.mod"
@@ -382,7 +405,7 @@ def main() -> int:
             continue
         checked += 1
         reqs = requires(text)
-        probs, floor = check_module(repo, tier, reqs)
+        probs, floor = check_module(repo, tier, reqs, matrix_repos)
         problems.extend(probs)
         report.append((repo, tier, floor))
         # 对账：矩阵登记的地板必须等于 go.mod 的实际地板
@@ -391,7 +414,6 @@ def main() -> int:
         # （只对矩阵模块做对账；门面在 infraRepos 里，本来就没有 heavyDeps 字段）
         is_module, recorded = recorded_heavy(data, repo)
         if is_module:
-            matrix_repos = {m.get("repo") for m in data.get("modules", []) if m.get("repo")}
             problems.extend(reconcile_heavy_deps(repo, third_party_of(reqs, matrix_repos), recorded))
 
     if checked == 0:
@@ -505,6 +527,26 @@ require github.com/oekit/concurrency v0.17.1
                                                        ("github.com/oekit/pkg", False),
                                                        ("github.com/oagentkit/obs", False)]),
           ["github.com/cloudwego/eino"])
+
+    # ── #293：矩阵内仓按**仓名**归属（org 可换位）──
+    matrix = {"goagent-kernel", "goagent-runtime"}
+    mix = [("github.com/yi-nology/goagent-kernel", False),
+           ("github.com/yi-nology/goagent-runtime", True),
+           ("github.com/jackc/pgx/v5", False)]
+    check("矩阵内仓不进 depFloor（yi-nology org 也算自己人）",
+          floor_of(mix, matrix), ["github.com/jackc/pgx/v5"])
+    check("tier0/tier1 不因依赖矩阵内仓而误判红",
+          check_module("x", 0, [("github.com/yi-nology/goagent-kernel", False),
+                                ("github.com/yi-nology/goagent-runtime", True)], matrix)[0], [])
+    # 反向：不给矩阵名单 ⇒ 仍按第三方（防「判不了=全排除」的静默放宽）
+    check("无矩阵名单时矩阵仓仍算第三方",
+          floor_of(mix),
+          ["github.com/yi-nology/goagent-kernel",
+           "github.com/yi-nology/goagent-runtime", "github.com/jackc/pgx/v5"])
+    # 仓名不在矩阵里的同 org 依赖仍是第三方（按仓名、不按 org 前缀）
+    check("矩阵外的同 org 仓仍是第三方",
+          floor_of([("github.com/yi-nology/some-tool", False)], matrix),
+          ["github.com/yi-nology/some-tool"])
 
     # ── 对账：矩阵登记的 depFloor vs 实际地板 ──
     check("对账一致", reconcile_dep_floor("x", ["github.com/cloudwego/eino"],
