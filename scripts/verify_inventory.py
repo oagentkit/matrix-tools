@@ -270,10 +270,12 @@ def discovered_selftests(scripts_dir: Path) -> set:
 
 
 def _job_steps(wf_path: Path, job_name: str, cache: dict):
-    """取某个 workflow 里某个 job 的所有 `run:` 步骤文本。
+    """取某个 workflow 里某个 job 的所有 `run:` 步骤。
 
     返回 (steps, err)：
-      · steps 是 list ⇒ job 存在，元素是各步骤的 run 文本；
+      · steps 是 list ⇒ job 存在，元素是 {"run": 文本, "gating": 是否真能让 job 红}；
+        `gating=false` 对应 step 的 `continue-on-error: true`（#303：登记为
+        kind=gate 的不变量若所有真判定步骤都是 continue-on-error ⇒ 永不失败）；
       · steps 是 None 且 err 是 None ⇒ **job 不存在**；
       · err 非 None ⇒ **判不了**（YAML 解析失败 / 环境缺 pyyaml）。
 
@@ -297,26 +299,39 @@ def _job_steps(wf_path: Path, job_name: str, cache: dict):
         if isinstance(st, dict):
             r = st.get("run")
             if r:
-                steps.append(str(r))
+                gating = not bool(st.get("continue-on-error"))
+                steps.append({"run": str(r), "gating": gating})
     return steps, None
 
 
-def _step_kinds(steps: list[str], script: str) -> tuple[bool, bool]:
-    """这个 job 里对 `script` 的调用分类：(真判定, 自测)。
+def _step_kinds(steps: list, script: str) -> tuple[bool, bool, bool]:
+    """这个 job 里对 `script` 的调用分类：(真判定, 自测, 真判定能否让 job 红)。
 
     判定粒度是**步骤**而不是行——「提到脚本且同一步骤提到 --selftest」⇒ 自测步骤；
     「提到脚本且该步骤没有 --selftest」⇒ 真判定步骤。
     行级判定会把 `--selftest` 写在续行上的写法误判成真判定。
+
+    第三步 gating：真判定步骤里**至少有一个没有** `continue-on-error: true`，
+    退出码才传导得到 job 结论（#303：登记 kind=gate 却不看这个 ⇒ 报告器伪装成门禁）。
+    steps 元素允许是 str（兼容旧调用）或 _job_steps 产出的 dict。
     """
-    real = selftest = False
+    real = selftest = gating_real = False
     for s in steps:
-        if f"scripts/{script}" not in s:
+        if isinstance(s, dict):
+            run = str(s.get("run", ""))
+            gating = bool(s.get("gating", True))
+        else:
+            run = str(s)
+            gating = True
+        if f"scripts/{script}" not in run:
             continue
-        if "--selftest" in s:
+        if "--selftest" in run:
             selftest = True
         else:
             real = True
-    return real, selftest
+            if gating:
+                gating_real = True
+    return real, selftest, gating_real
 
 
 def _real_locations(workflows: dict[str, str], script: str, cache: dict) -> list[str]:
@@ -333,11 +348,10 @@ def _real_locations(workflows: dict[str, str], script: str, cache: dict) -> list
         if err is not None or not isinstance(data, dict):
             continue
         for jn, jb in ((data.get("jobs") or {}).items()):
-            steps = []
-            for st in ((jb.get("steps") or []) if isinstance(jb, dict) else []):
-                if isinstance(st, dict) and st.get("run"):
-                    steps.append(str(st["run"]))
-            real, _ = _step_kinds(steps, script)
+            steps, _ = _job_steps(wf_path, jn, cache)
+            if steps is None:
+                continue
+            real, _st, _g = _step_kinds(steps, script)
             if real:
                 out.append(f"{wf_name} :: {jn}")
     return out
@@ -554,6 +568,7 @@ def judge(registry: dict, scripts_dir: Path, workflows: dict[str, str],
                            "登记表与实际脚本对不上——要么补上脚本，要么撤掉这条登记")
                 continue
             any_real = False    # 该判据在**登记的位置**里有没有真判定步骤
+            any_gating = False  # 真判定步骤里有没有**能传导退出码**的（#303）
             inspected = False   # 有没有成功读到某个 job 的步骤（读不到 ⇒ 不能断言）
             for ci in inv.get("ci", []):
                 wf_name = ci.get("file", "")
@@ -591,9 +606,11 @@ def judge(registry: dict, scripts_dir: Path, workflows: dict[str, str],
                                   "可能是 job 已改名——登记表要跟着改")
                     continue
                 inspected = True
-                real, selftest = _step_kinds(steps, judge_script)
+                real, selftest, gating_real = _step_kinds(steps, judge_script)
                 if real:
                     any_real = True
+                    if gating_real:
+                        any_gating = True
                     report.info(inv_id,
                                 f"{judge_script} 已在 {wf_name} :: {job_name} 真判定")
                     continue
@@ -618,6 +635,16 @@ def judge(registry: dict, scripts_dir: Path, workflows: dict[str, str],
                     f"{judge_script} 在登记的所有 CI 位置都没有真判定步骤"
                     "——这条不变量没有门禁守着",
                     "要么把登记指向真正跑判定的地方，要么给它加一步真判定")
+            # 登记为 kind=gate ⇒ 真判定步骤必须**能让 job 红**（#303）：
+            # 全挂在 continue-on-error: true 上 ⇒ 报告器伪装成门禁 ⇒ 判红。
+            if inspected and any_real and not any_gating and inv.get("kind") == "gate":
+                report.red(
+                    inv_id,
+                    f"登记为 kind=gate，但 {judge_script} 的所有真判定步骤都是"
+                    " continue-on-error: true —— 这道门禁永远不会失败",
+                    "二选一：① 去掉 continue-on-error（或让脚本 --enforce），"
+                    "让退出码传导到 job；② 承认它是报告器，把 kind 改成 report"
+                    "（claim 与 kind 不能互相撒谎）")
 
         # 3：独立 oracle 不得悄悄 import 生成器
         declared = {s.get("module") for s in inv.get("sharedWith", [])}
@@ -1091,6 +1118,57 @@ def selftest() -> int:
         # 判不了的仍然是黄灯——补齐不该把它变成绿灯（硬规则 3）
         check("补齐后判不了的仍是黄灯",
               "unknown-if" in {f.subject for f in rep2.yellows}, True)
+
+        # ⑫ #303：kind=gate 但所有真判定步骤 continue-on-error: true ⇒ 永不失败 ⇒ 判红
+        wf4 = root / "ci4.yml"
+        wf4.write_text(
+            "on:\n"
+            "  push:\n"
+            "jobs:\n"
+            "  g:\n    steps:\n"
+            "      - run: python3 scripts/verify_ok.py\n"
+            "        continue-on-error: true\n"
+            "      - run: python3 scripts/verify_ok.py --selftest\n"
+            "        continue-on-error: true\n",
+            encoding="utf-8")
+        reg4 = {"invariants": [
+            {"id": "gate-soft", "judges": ["verify_ok.py"], "oracle": "independent",
+             "sharedWith": [], "kind": "gate",
+             "ci": [{"file": "ci4.yml", "job": "g", "triggers": ["push"]}]}],
+            "retired": [], "notInvariants": {"tools": ["gen_changelogs.py"]}}
+        rep4 = Report(title="不变量登记表")
+        judge(reg4, scripts, {"ci4.yml": str(wf4)}, rep4)
+        check("kind=gate 但步骤 continue-on-error ⇒ 判红",
+              "gate-soft" in {f.subject for f in rep4.reds}, True)
+        # 反证：去掉 continue-on-error（退出码传导得到 job）⇒ 不判红
+        wf4.write_text(
+            "on:\n"
+            "  push:\n"
+            "jobs:\n"
+            "  g:\n    steps:\n"
+            "      - run: python3 scripts/verify_ok.py\n"
+            "      - run: python3 scripts/verify_ok.py --selftest\n",
+            encoding="utf-8")
+        rep5 = Report(title="不变量登记表")
+        judge(reg4, scripts, {"ci4.yml": str(wf4)}, rep5)
+        check("去掉 continue-on-error 后不判红",
+              "gate-soft" in {f.subject for f in rep5.reds}, False)
+        # 反证：承认是报告器（kind=report）也不判红
+        reg4["invariants"][0]["kind"] = "report"
+        wf4.write_text(
+            "on:\n"
+            "  push:\n"
+            "jobs:\n"
+            "  g:\n    steps:\n"
+            "      - run: python3 scripts/verify_ok.py\n"
+            "        continue-on-error: true\n"
+            "      - run: python3 scripts/verify_ok.py --selftest\n"
+            "        continue-on-error: true\n",
+            encoding="utf-8")
+        rep6 = Report(title="不变量登记表")
+        judge(reg4, scripts, {"ci4.yml": str(wf4)}, rep6)
+        check("kind=report + continue-on-error 不判红",
+              "gate-soft" in {f.subject for f in rep6.reds}, False)
 
     if fails:
         print("❌ verify_inventory 自测失败：")

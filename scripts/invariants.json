@@ -552,7 +552,8 @@
       ],
       "since": "2026-10-20",
       "note": "刻意**不挂 PR**：任何子仓发版都会让下游全部变落后，硬门禁等于发版跑步机，训练出「红了就加豁免」的习惯。",
-      "kind": "gate"
+      "kind": "report",
+      "reviewNote": "#303：本项两处 step 都是 continue-on-error: true（报告器语义），claim 已写明「报告器，不硬拦」——kind 与 claim 对齐为 report；守门人现在会红掉「kind=gate 但步骤全部 continue-on-error」的登记"
     },
     {
       "id": "tag-floor-freshness",
