@@ -67,6 +67,34 @@ def main() -> int:
             print(f"      期望 {want}")
             fails.append(pkg)
 
+    # #287：真实嵌套子目录包（modules.json 的 nestedPackageDirs 声明）保留中间层。
+    # 期望值硬编码——这是对规则的**外部**校验，不从实现推导。
+    nested_cases = [
+        ("oagentkit", "runtime", "notifyx/hook", {"notifyx/hook"},
+         "github.com/oagentkit/runtime/notifyx/hook"),
+        ("oagentkit", "rag", "wiki/fsstore", {"wiki/fsstore"},
+         "github.com/oagentkit/rag/wiki/fsstore"),
+        ("yi-nology", "goagent-kernel", "taskboard/boardtest", {"taskboard/boardtest"},
+         "github.com/yi-nology/goagent-kernel/taskboard/boardtest"),
+        ("yi-nology", "goagent-runtime", "bridge/einochat/convert", {"bridge/einochat/convert"},
+         "github.com/yi-nology/goagent-runtime/bridge/einochat/convert"),
+    ]
+    for org, repo, pkg, nested, want in nested_cases:
+        got = new_import_path(org, repo, pkg, nested)
+        ok = got == want
+        print(f"  {'✅' if ok else '❌'} nested {pkg:<24} → {got}")
+        if not ok:
+            print(f"      期望 {want}")
+            fails.append(f"nested:{pkg}")
+
+    # 未声明为嵌套的旧单仓路径仍按末段折叠（llm/port → .../llm/port 的中间层丢弃）
+    got = new_import_path("oagentkit", "llm", "llm/port")
+    if got != "github.com/oagentkit/llm/port":
+        print(f"  ❌ 未声明嵌套却保留中间层：llm/port → {got}")
+        fails.append("nested:llm/port")
+    else:
+        print(f"  ✅ 未声明嵌套的旧路径仍折叠：llm/port → {got}")
+
     print()
     # 旧根必须仍是 agentkit 单仓名 —— 它在文档里被引用为「旧单仓」
     if OLD_ROOT.endswith("/agentkit"):

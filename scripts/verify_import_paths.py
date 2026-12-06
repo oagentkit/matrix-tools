@@ -41,7 +41,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from matrix_paths import leaf, new_import_path  # noqa: E402  import 路径的唯一构造点
+from matrix_paths import leaf  # noqa: E402
 import repo_meta  # noqa: E402
 
 DEFAULT_MATRIX = HERE.parent / "modules.json"
@@ -116,16 +116,24 @@ def check_repo(org: str, repo: str, packages: list[dict], facts: dict,
     for p in packages:
         pkg = p["pkg"]
         recorded = p.get("importPath")
-        expected = new_import_path(org, repo, pkg)
-        if recorded != expected:
-            problems.append(f"{repo}/{pkg}: 矩阵登记的 importPath 是 {recorded}，"
-                            f"按规则应是 {expected}")
-        # 仓里的目录名 = 包路径的**末段**（modules.json 记的是旧单仓里的路径，
-        # 中间层目录在拆分时被丢掉了——规则见 matrix_paths.leaf）
-        # 双形态匹配：合法嵌套包按**整段相对路径**在仓里（notifyx/hook），
-        # 拆分形态按 leaf（旧单仓 knowledge/rag → 新仓顶层 rag）。
-        if pkg not in facts["pkg_dirs"] and leaf(pkg) not in facts["pkg_dirs"]:
+        # 期望路径由**事实**推（仓里真实的包目录 + module 路径），**不拿
+        # new_import_path 比自己**——同源自绿是 #287 的判据盲区：规则写错时
+        # 判据跟着一起错、永远绿。双形态解析：
+        #   - 整段相对路径存在 ⇒ 真实嵌套子目录（notifyx/hook 保留中间层）；
+        #   - 否则按 leaf（旧单仓中间层在拆分时被丢弃：knowledge/rag → 顶层 rag）。
+        if pkg in facts["pkg_dirs"]:
+            dir_rel = pkg
+        elif leaf(pkg) in facts["pkg_dirs"]:
+            dir_rel = leaf(pkg)
+        else:
+            dir_rel = None
             problems.append(f"{repo}/{pkg}: 矩阵登记了这个包，仓里却没有对应的 .go 目录")
+        if dir_rel is not None and recorded is not None:
+            module = facts["module_path"] or expected_module
+            expected = module if dir_rel == repo else f"{module}/{dir_rel}"
+            if recorded != expected:
+                problems.append(f"{repo}/{pkg}: 矩阵登记的 importPath 是 {recorded}，"
+                                f"按仓里真实目录应是 {expected}")
         # 由嵌套 module 提供的包：路径必须落在那个 module 上
         # （嵌套 module 路径与它自己 go.mod 是否一致，在下面的 nested 循环里统一查，
         #   这里再查一遍就是同一条问题报两次）
@@ -232,7 +240,8 @@ def selftest() -> int:
     # 负向：go.mod 的 module 路径与矩阵不符
     wrong = check_repo(org, "llm", pkgs,
                        dict(facts, module_path="git.enjoye.top/enjoydream/agentkit/llm"), [])
-    check("模块路径改名被抓到", len(wrong), 1)
+    check("模块路径改名被抓到",
+          any("go.mod 的 module 路径" in x for x in wrong), True)
 
     # 负向：取不到 go.mod
     check("判不了即红", len(check_repo(org, "llm", pkgs, dict(facts, module_path=None), [])), 1)
@@ -252,6 +261,23 @@ def selftest() -> int:
                             dict(nf, nested=dict(nf["nested"], audit="github.com/oagentkit/audit")),
                             decl)
     check("嵌套 module 路径不符被抓到", len(bad_nested), 1)
+
+    # #287：真实嵌套子目录包——期望路径由事实（整段相对目录）推，保留中间层
+    rf = {"module_path": "github.com/oagentkit/runtime",
+          "pkg_dirs": {"runtime", "notifyx", "notifyx/hook"}, "nested": {}}
+    ok_nested = [{"pkg": "notifyx/hook",
+                  "importPath": "github.com/oagentkit/runtime/notifyx/hook"}]
+    check("嵌套子目录包一致", check_repo(org, "runtime", ok_nested, rf, []), [])
+    bad_nested_pkg = [{"pkg": "notifyx/hook",
+                       "importPath": "github.com/oagentkit/runtime/hook"}]
+    check("嵌套子目录包被按 leaf 折叠被抓到",
+          len(check_repo(org, "runtime", bad_nested_pkg, rf, [])), 1)
+    # 旧单仓路径仍按 leaf 折叠（knowledge/rag → module 根）
+    lf = {"module_path": "github.com/oagentkit/rag",
+          "pkg_dirs": {"rag", "wiki", "wiki/fsstore"}, "nested": {}}
+    check("旧路径按 leaf 折叠仍成立",
+          check_repo(org, "rag", [{"pkg": "knowledge/rag",
+                                   "importPath": "github.com/oagentkit/rag"}], lf, []), [])
 
     if fails:
         print("❌ verify_import_paths 自测失败：")

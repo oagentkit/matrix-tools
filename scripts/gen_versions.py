@@ -188,7 +188,8 @@ def main() -> int:
     out = {
         "$comment": "oagentkit 版本矩阵（机器可读）。由 matrix-tools/scripts/gen_versions.py 生成，勿手改。",
         "$pathRule": f"import 路径 = github.com/{org or '{org}'}/<仓名>/<包名末段>；"
-                     f"旧路径 {OLD_ROOT}/<包> 的中间层目录会被丢弃。"
+                     f"旧路径 {OLD_ROOT}/<包> 的中间层目录会被丢弃"
+                     f"（例外：modules.json 的 nestedPackageDirs 声明为真实嵌套子目录的包保留整段路径）。"
                      f"每个包的 fromLegacy 给出该包在旧单仓里的路径。"
                      f"权威输出：rewrite_imports.py --print-rules",
         "$breakingIndexRule": "由各仓 CHANGELOG.md 自动抽取（判定规则见 scripts/breaking_index.py）。"
@@ -222,12 +223,15 @@ def main() -> int:
         nested = m.get("nestedModules", [])
         # 嵌套模块提供的包：它们的版本线独立于本仓
         nested_owner = {n["path"]: n["module"] for n in nested}
+        # 真实嵌套子目录包（事实声明，verify_import_paths 用独立取数对账）：
+        # 中间层是路径的一部分，不按旧单仓的末段规则折叠（#287）。
+        nested_dirs = set(m.get("nestedPackageDirs") or ())
 
         packages = []
         for p in m["packages"]:
             entry = {
                 "pkg": p,
-                "importPath": new_import_path(m.get("org") or org, repo, p) if org else None,
+                "importPath": new_import_path(m.get("org") or org, repo, p, nested_dirs) if org else None,
             }
             # 旧路径里的包路径，供工具做机器可读的旧→新替换，不必解析脚本源码。
             # ⚠️ 只在**真实存在过**时才写（legacy_label 单源判据）：
@@ -235,7 +239,7 @@ def main() -> int:
             #    - 后起包（kernel/runtime/trace/上抛七包…）旧单仓从未有过 ⇒
             #      **缺席**——合成 agentkit/<pkg> 会把不存在的路径发布成可替换的
             #      旧路径（issue matrix-tools#260，toolname 先例的同形面）。
-            legacy = legacy_label(repo, p, org)
+            legacy = legacy_label(repo, p, org, nested_dirs)
             if legacy:
                 entry["fromLegacy"] = legacy
             # 由嵌套模块提供的包：版本线在那个模块上，机器必须知道去哪儿取

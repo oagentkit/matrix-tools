@@ -74,6 +74,9 @@
         "notifyx",
         "notifyx/hook"
       ],
+        "nestedPackageDirs": [
+          "notifyx/hook"
+        ],
       "heavyDeps": [],
       "hardConstraint": "procx 不能并入 tools —— 它同时被 tier1 的 mcpkit/promptx 使用，并入会造成 tier1→tier2 分层倒挂",
       "ghDescription": "Agent 进程运行时——LLM token 流式节控/泛型事件总线/子进程最小环境/运行时热插拔/生命周期钩子",
@@ -334,6 +337,9 @@
         "ontology",
         "embedtest"
       ],
+        "nestedPackageDirs": [
+          "wiki/fsstore"
+        ],
       "heavyDeps": [
         "github.com/cloudwego/eino",
         "github.com/milvus-io/milvus-sdk-go/v2",
@@ -582,6 +588,11 @@
         "worktree",
         "worker/faultmatrix"
       ],
+        "nestedPackageDirs": [
+          "invocation/invocationtest",
+          "taskboard/boardtest",
+          "worker/faultmatrix"
+        ],
       "heavyDeps": [
         "github.com/dop251/goja",
         "github.com/santhosh-tekuri/jsonschema/v6",
@@ -678,6 +689,12 @@
         "agentiface",
         "preset"
       ],
+        "nestedPackageDirs": [
+          "storage/sqlitestore",
+          "bridge/llmchat",
+          "bridge/einotool",
+          "bridge/einochat/convert"
+        ],
       "heavyDeps": [
         "github.com/jackc/pgx/v5",
         "modernc.org/sqlite"

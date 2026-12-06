@@ -75,17 +75,25 @@ def leaf(pkg: str) -> str:
     return pkg.rsplit("/", 1)[-1]
 
 
-def new_import_path(org: str, repo: str, pkg: str) -> str:
+def new_import_path(org: str, repo: str, pkg: str,
+                    nested_dirs: set[str] | frozenset[str] | tuple[str, ...] | None = None) -> str:
     """**核心规则**：github.com/{org}/{repo}/{pkg 末段}，末段==仓名时收口到 module 根。
 
-    仓名一律用 modules.json 的 repo，包名一律取末段——中间层目录（knowledge/、worker/、llm/）
-    在旧单仓里是为了组织目录，在新矩阵里由**仓**承担，因此必须丢弃。
+    仓名一律用 modules.json 的 repo，包名一律取末段——旧单仓里的中间层目录
+    （knowledge/、worker/、llm/）在新矩阵里由**仓**承担，因此必须丢弃。
 
-    唯一的例外是 `leaf(pkg) == repo`：此时包直接住在 module 根，
-    import 路径就是 module 路径本身，不再拼末段。
-    Go 的惯例是包名不重复 import 路径末段，而 llm / rag 两个仓的包名恰好等于仓名，
-    不收口就会产出 `oagentkit/llm/llm` 这种 stutter 路径作为长期公开 API。
+    例外一：`leaf(pkg) == repo`——包直接住在 module 根，import 路径就是 module
+    路径本身，不再拼末段（llm / rag 两个仓的包名恰好等于仓名，不收口就会产出
+    `oagentkit/llm/llm` 这种 stutter 路径作为长期公开 API）。
+
+    例外二：`nested_dirs` 显式声明的**真实嵌套子目录包**——中间层是路径的一部分，
+    必须保留（`notifyx/hook` → `github.com/oagentkit/runtime/notifyx/hook`，
+    仓里真实的包目录就是 `notifyx/hook`，没有顶层 `hook`；issue #287）。
+    声明的事实源是各仓真实目录（`verify_import_paths.py` 用独立取数对账，
+    与规则不同源）；凭空按路径形状猜会把 `llm/port` 这类旧单仓路径误判成嵌套。
     """
+    if nested_dirs and pkg in nested_dirs:
+        return f"github.com/{org}/{repo}/{pkg}"
     l = leaf(pkg)
     if l == repo:
         return f"github.com/{org}/{repo}"
@@ -153,7 +161,8 @@ def legacy_exclusions() -> dict[str, str]:
     return out
 
 
-def legacy_label(repo: str, pkg: str, org: str) -> str:
+def legacy_label(repo: str, pkg: str, org: str,
+                 nested_dirs: set[str] | frozenset[str] | tuple[str, ...] | None = None) -> str:
     """该包在**旧路径**里的短形态（去掉 github.com/ 前缀）——供 versions.json 的
     fromLegacy 字段用。
 
@@ -161,7 +170,7 @@ def legacy_label(repo: str, pkg: str, org: str) -> str:
     - 例外（historical_paths.json 标了 notFromLegacyRepo）：真实旧路径
       （如 `oekit/pkg/toolname`）——旧单仓路径从未存在过，不能合成。
     """
-    old = legacy_exclusions().get(new_import_path("{org}", repo, pkg))
+    old = legacy_exclusions().get(new_import_path("{org}", repo, pkg, nested_dirs))
     if old:
         return old[len("github.com/"):] if old.startswith("github.com/") else old
     if not has_old_agentkit_path(pkg):
@@ -186,15 +195,16 @@ def build_mapping(modules: list[dict], org: str) -> dict[str, str]:
         # 单仓可迁出默认 org（goagent-kernel/runtime 已迁回 yi-nology）：
         # 新侧路径必须用该仓自己的 org，否则改写规则会指向旧 org 的模块路径。
         morg = mod.get("org") or org
+        nested = set(mod.get("nestedPackageDirs") or ())
         for pkg in mod["packages"]:
             # 该包若不是旧单仓拆出来的 ⇒ 旧单仓路径从未存在过 ⇒ 不合成这条规则
-            if new_import_path("{org}", repo, pkg) in excl:
+            if new_import_path("{org}", repo, pkg, nested) in excl:
                 continue
             # 同判据的另一形态：后起包（kernel/runtime/trace…）叶子不在旧单仓
             # 包面快照里 ⇒ `OLD_ROOT/<pkg>` 从未存在，合成即假路径（#260）
             if not has_old_agentkit_path(pkg):
                 continue
-            mapping[legacy_import_path(pkg)] = new_import_path(morg, repo, pkg)
+            mapping[legacy_import_path(pkg)] = new_import_path(morg, repo, pkg, nested)
     mapping.update(build_historical_mapping(org))
     return mapping
 
@@ -214,12 +224,13 @@ def misleading(modules: list[dict], org: str) -> list[tuple[str, str]]:
     for mod in modules:
         repo = mod["repo"]
         morg = mod.get("org") or org
+        nested = set(mod.get("nestedPackageDirs") or ())
         for pkg in mod["packages"]:
             if leaf(pkg) != pkg or repo == leaf(pkg):
                 # 对照表的旧侧也必须真实存在（#260）：后起包没有旧单仓路径
                 if not has_old_agentkit_path(pkg):
                     continue
-                out.append((short_legacy(pkg), new_import_path(morg, repo, pkg)))
+                out.append((short_legacy(pkg), new_import_path(morg, repo, pkg, nested)))
     return out
 
 
