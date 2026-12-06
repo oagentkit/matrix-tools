@@ -47,6 +47,17 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: 同步矩阵清单源（清单陈旧 ⇒ 报假落后）
+        # --api-report 的**仓清单**来自**本地** modules.json / versions.json，
+        # 只有各仓 go.mod 走 API ⇒ 清单源陈旧会**直接改变条数**
+        # （实测 issue #285：未快进时报「落后 4 处」，快进到远端最新后报「零落后」）。
+        # ⇒ 施作前把清单源同步到 origin/main，否则巡检结论本身不可信。
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin main
+          git checkout --detach FETCH_HEAD
+          git rev-parse --short HEAD
+
       - name: 施作器 API 报告 + 跟踪 issue
         # API 模式：**不克隆**各仓（go.mod 与依赖的最新 tag 都从 GitHub API 读）
         # ⇒ 这条巡检很便宜，可以每小时跑。

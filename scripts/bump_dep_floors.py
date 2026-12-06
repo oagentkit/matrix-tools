@@ -250,31 +250,136 @@ def api_report(root: Path, org: str, repos: list[str]) -> tuple[list[tuple[str, 
 TRACKING_TITLE_PREFIX = "[地板] 依赖地板落后"
 
 
-def open_tracking_issue(org: str, tracking_repo: str, report, unreadable: list[str]) -> str:
-    """开/更新跟踪 issue（去重：同名开着就更新它，而不是每次开新单）。
+def _gh_run(args: list[str]) -> subprocess.CompletedProcess:
+    """跑一条 gh 命令（**单独成函数** ⇒ 自测可替换它，全程不碰网络）。"""
+    return subprocess.run(args, capture_output=True, text=True)
 
-    → 一句话说明（做了什么 / 没做什么）。
+
+def tracking_taken_at() -> str:
+    """本轮读数的取数时刻（UTC，秒级）——标题、正文、评论都要带它。
+
+    为什么要有：跟踪 issue 的标题与正文是**结构化字段**，读者第一眼只看这两处
+    ⇒ 不带时刻就不知道这是哪一刻的读数（issue #285）。
     """
-    lines: list[str] = []
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _stale_entries(report) -> list[tuple[str, str, str, str]]:
+    """[(repo, path, cur, tgt)]——清单的机器可读形态（差分用）。"""
+    out: list[tuple[str, str, str, str]] = []
+    for repo, stale, _unknown in report:
+        for path, cur, tgt in stale:
+            out.append((repo, path, cur, tgt))
+    return out
+
+
+def _clean_token(text: str) -> str:
+    """清掉反引号与星号（正文条目里包着路径/版本号/加粗标记）。"""
+    return text.replace(chr(96), "").replace("*", "").strip()
+
+
+def _parse_stale_entries(body: str) -> set[tuple[str, str, str, str]]:
+    """从**旧正文**里解析清单条目（用于算差分）。解析不了就当空集（⇒ 不假装有差分）。
+
+    正文条目形态：每个条目行形如「- <bt>path<bt>：<bt>cur<bt> → **<bt>tgt<bt>**」，
+    上一级是「### repo」分组行。
+    """
+    out: set[tuple[str, str, str, str]] = set()
+    repo = ""
+    for raw in (body or "").splitlines():
+        line = raw.strip()
+        if line.startswith("### "):
+            repo = line[4:].strip()
+            continue
+        if not line.startswith("- ") or "→" not in line:
+            continue
+        left, _, right = line.partition("→")
+        left = _clean_token(left.lstrip("- ").strip())
+        right = _clean_token(right)
+        if "：" not in left:
+            continue
+        path, cur = left.rsplit("：", 1)
+        path = _clean_token(path)
+        cur = _clean_token(cur)
+        if not path or not cur or not right:
+            continue
+        out.add((repo, path, cur, right))
+    return out
+
+
+def _tracking_body(report, unreadable, taken_at: str) -> tuple[str, int]:
+    """跟踪 issue 的正文（**每轮整体替换**）与本轮总处数。
+
+    正文顶部必带取数时刻（UTC）⇒ 任何时候回看都知道这是哪一刻的读数。
+    """
+    bt = "`"
+    lines: list[str] = [f"取数时刻：{taken_at}（UTC）", ""]
     total = 0
     for repo, stale, unknown in report:
         total += len(stale)
         lines.append(f"### {repo}")
         for path, cur, tgt in stale:
-            lines.append(f"- `{path}`：`{cur}` → **`{tgt}`**")
+            lines.append(f"- {bt}{path}{bt}：{bt}{cur}{bt} → **{bt}{tgt}{bt}**")
         for path in unknown:
-            lines.append(f"- `{path}`：取不到最新版本（判不了，不动）")
+            lines.append(f"- {bt}{path}{bt}：取不到最新版本（判不了，不动）")
         lines.append("")
-
-    body = "\n".join(lines)
     if total == 0:
-        body = "✅ 各仓第一方依赖地板都是最新的（无待抬）。"
+        lines.append("✅ 各仓第一方依赖地板都是最新的（无待抬）。")
+    else:
+        lines.append("### 怎么修\n\n"
+                     "一条命令（默认只报告；" + bt + "--apply" + bt + " 才落地并开 PR）：\n\n"
+                     + bt + bt + bt + "bash\n"
+                     "python3 scripts/bump_dep_floors.py --root <矩阵根> --apply\n"
+                     + bt + bt + bt + "\n\n"
+                     "它会逐仓改 go.mod → build/vet/test 全绿才提交 → 推新分支 → 开 PR（**不合并**）。")
+    return "\n".join(lines), total
 
-    # 找同名的开着单：有 ⇒ 更新（评论 + 若已无落后则关闭）；没有 ⇒ 开新的。
-    existing = subprocess.run(
-        ["gh", "issue", "list", "--repo", f"{org}/{tracking_repo}", "--state", "open",
+
+def _delta_summary(added, removed, taken_at: str, old_body: str) -> str:
+    """变更摘要（评论正文）——**只说变化**，不再承载完整清单。
+
+    完整清单在正文里（每轮整体替换）；评论只回答「这次多了什么、少了什么」。
+    """
+    bt = "`"
+    lines: list[str] = [f"### 本轮变更（取数时刻 {taken_at}（UTC））", ""]
+    if not old_body:
+        lines.append("- 上一轮正文读不到 ⇒ 算不出差分（本轮清单已整体替换）")
+    else:
+        lines.append(f"- 新增落后 {len(added)} 处")
+        for repo, path, cur, tgt in added:
+            lines.append(f"  - {bt}{repo}{bt}：{bt}{path}{bt}：{bt}{cur}{bt} → **{bt}{tgt}{bt}**")
+        lines.append(f"- 已消除 {len(removed)} 处")
+        for repo, path, cur, tgt in removed:
+            lines.append(f"  - {bt}{repo}{bt}：{bt}{path}{bt}：{bt}{cur}{bt} → **{bt}{tgt}{bt}**")
+    lines.append("")
+    lines.append("标题与正文已按本轮读数整体更新（最新清单与取数时刻见正文）。")
+    return "\n".join(lines)
+
+
+def open_tracking_issue(org: str, tracking_repo: str, report, unreadable: list[str]) -> str:
+    """开/更新跟踪 issue（去重：同名开着就更新它，而不是每次开新单）。
+
+    **标题与正文每轮都按当前读数整体重写**（issue #285）：
+
+    - 标题："[地板] 依赖地板落后：{N} 处"（N = 本轮实际处数）；
+    - 正文：最新清单 + 取数时刻（UTC）；
+    - 评论：**只留变更摘要**（新增/消除了哪几条），不再承载完整清单。
+
+    去重口径不变（标题前缀匹配）⇒ 改标题不影响「下一轮仍更新同一单」。
+    落后归零时仍走既有路径：更新标题与正文 → 发回执 → 关单。
+
+    → 一句话说明（做了什么 / 没做什么）。
+    """
+    repo_full = f"{org}/{tracking_repo}"
+    taken_at = tracking_taken_at()
+    body, total = _tracking_body(report, unreadable, taken_at)
+    title = f"{TRACKING_TITLE_PREFIX}：{total} 处"
+
+    # 找同名的开着单：有 ⇒ 更新（改标题 + 改正文 + 留变更摘要；若无落后则关单）；没有 ⇒ 开新的。
+    existing = _gh_run(
+        ["gh", "issue", "list", "--repo", repo_full, "--state", "open",
          "--search", f"in:title {TRACKING_TITLE_PREFIX}", "--json", "number,title",
-         "--limit", "5"], capture_output=True, text=True)
+         "--limit", "5"])
     nums: list[int] = []
     if existing.returncode == 0:
         try:
@@ -286,33 +391,43 @@ def open_tracking_issue(org: str, tracking_repo: str, report, unreadable: list[s
 
     if total == 0:
         if nums:
-            subprocess.run(["gh", "issue", "comment", str(nums[0]), "--repo", f"{org}/{tracking_repo}",
-                            "--body", "✅ 地板已追平（本次巡检无待抬项），关单。"], capture_output=True, text=True)
-            subprocess.run(["gh", "issue", "close", str(nums[0]), "--repo", f"{org}/{tracking_repo}",
-                            "--reason", "completed"], capture_output=True, text=True)
+            _gh_run(["gh", "issue", "edit", str(nums[0]), "--repo", repo_full,
+                     "--title", title, "--body", body])
+            _gh_run(["gh", "issue", "comment", str(nums[0]), "--repo", repo_full,
+                     "--body", f"✅ 地板已追平（本次巡检无待抬项），关单。\n\n"
+                              f"取数时刻：{taken_at}（UTC）"])
+            _gh_run(["gh", "issue", "close", str(nums[0]), "--repo", repo_full,
+                     "--reason", "completed"])
             return f"已更新并关闭跟踪 issue #{nums[0]}（地板已追平）"
-        return "无待抬项，也没有开着���跟踪 issue"
+        return "无待抬项，也没有开着的跟踪 issue"
 
-    comment = (f"巡检发现 **{total}** 处第一方依赖地板落后：\n\n{body}\n"
-               f"### 怎么修\n\n"
-               f"一条命令（默认只报告；`--apply` 才落地并开 PR）：\n\n"
-               f"```bash\n"
-               f"python3 scripts/bump_dep_floors.py --root <矩阵根> --apply\n"
-               f"```\n\n"
-               f"它会逐仓改 go.mod → build/vet/test 全绿才提交 → 推新分支 → 开 PR（**不合并**）。")
     if nums:
-        r = subprocess.run(["gh", "issue", "comment", str(nums[0]), "--repo", f"{org}/{tracking_repo}",
-                            "--body", comment], capture_output=True, text=True)
-        if r.returncode != 0:
-            return f"更新失败：{(r.stderr or r.stdout).strip()[:160]}"
-        return f"已更新跟踪 issue #{nums[0]}（{total} 处落后）"
-    r = subprocess.run(["gh", "issue", "create", "--repo", f"{org}/{tracking_repo}",
-                        "--title", f"{TRACKING_TITLE_PREFIX}：{total} 处",
-                        "--body", comment], capture_output=True, text=True)
+        num = nums[0]
+        # 先读旧正文 ⇒ 算差分（评论只留摘要）
+        prev = _gh_run(["gh", "issue", "view", str(num), "--repo", repo_full, "--json", "body"])
+        old_body = ""
+        if prev.returncode == 0:
+            try:
+                old_body = (json.loads(prev.stdout or "{}") or {}).get("body") or ""
+            except Exception:
+                old_body = ""
+        old = _parse_stale_entries(old_body)
+        new = set(_stale_entries(report))
+        added = sorted(new - old)
+        removed = sorted(old - new)
+        edit = _gh_run(["gh", "issue", "edit", str(num), "--repo", repo_full,
+                        "--title", title, "--body", body])
+        if edit.returncode != 0:
+            return f"更新失败：{(edit.stderr or edit.stdout).strip()[:160]}"
+        _gh_run(["gh", "issue", "comment", str(num), "--repo", repo_full,
+                 "--body", _delta_summary(added, removed, taken_at, old_body)])
+        return f"已更新跟踪 issue #{num}（{total} 处落后）"
+
+    r = _gh_run(["gh", "issue", "create", "--repo", repo_full,
+                 "--title", title, "--body", body])
     if r.returncode != 0:
         return f"创建失败：{(r.stderr or r.stdout).strip()[:160]}"
     return (r.stdout or r.stderr).strip()[:200]
-
 
 def git(repo: Path, *args: str, check: bool = True) -> str:
     p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
@@ -781,6 +896,98 @@ def main() -> int:
     return 0
 
 
+def selftest_tracking_issue() -> int:
+    """自测：跟踪 issue 的**标题与正文**每轮都被更新（issue #285）。
+
+    合成：已有一个开着的跟踪 issue（标题停在旧处数）+ 本轮读数（处数不同）
+    ⇒ 断言 title 与 body 都按本轮读数重写，评论只留变更摘要。
+
+    **变异自证**：把更新路径退回「只加评论」⇒ 本自测必须转红
+    （edit 调用缺失 ⇒ 断言失败）——即这条自测对被测行为有牙齿。
+
+    → 一句话说明（做了什么 / 没做什么）。
+    """
+    global _gh_run
+
+    fails: list[str] = []
+
+    def check(name: str, got, want) -> None:
+        if got != want:
+            fails.append(f"{name}: 期望 {want!r}，实得 {got!r}")
+
+    prev_body = ("### textx\n"
+                 "- `github.com/oekit/pkg`：`v0.70.0` → `v0.70.1`\n\n")
+    calls: list[list[str]] = []
+
+    class R:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake(args):
+        calls.append(list(args))
+        r = R()
+        if args[:3] == ["gh", "issue", "list"]:
+            r.stdout = json.dumps([{"number": 283,
+                                     "title": f"{TRACKING_TITLE_PREFIX}：15 处"}])
+        elif args[:3] == ["gh", "issue", "view"]:
+            r.stdout = json.dumps({"body": prev_body})
+        return r
+
+    report = [("textx", [("github.com/oekit/pkg", "v0.70.0", "v0.70.1"),
+                          ("github.com/oekit/logx", "v0.14.0", "v0.15.0")], [])]
+    orig = _gh_run
+    try:
+        _gh_run = fake
+        out = open_tracking_issue("oagentkit", "matrix-tools", report, [])
+    finally:
+        _gh_run = orig
+
+    check("返回语含本轮处数", "2 处落后" in out, True)
+    edits = [c for c in calls if c[:3] == ["gh", "issue", "edit"]]
+    check("更新路径调用了 issue edit", len(edits), 1)
+    if edits:
+        e = edits[0]
+        check("edit 传了新标题（处数随读数变）",
+              e[e.index("--title") + 1], f"{TRACKING_TITLE_PREFIX}：2 处")
+        b = e[e.index("--body") + 1]
+        check("正文带取数时刻", "取数时刻：" in b, True)
+        check("正文含本轮清单（旧处数不再残留）",
+              ("v0.70.0" in b) and ("v0.15.0" in b), True)
+        entry_lines = [ln for ln in b.splitlines() if ln.startswith("- ")]
+        check("正文含全部落后项（2 条）", len(entry_lines), 2)
+        check("正文条目带加粗版本标记", any("**" in ln for ln in entry_lines), True)
+    comments = [c for c in calls if c[:3] == ["gh", "issue", "comment"]]
+    check("评论只留摘要（一条）", len(comments), 1)
+    if comments:
+        cb = comments[0][comments[0].index("--body") + 1]
+        check("评论含新增计数", "新增落后 1 处" in cb, True)
+        check("评论不再承载完整清单（不含修复命令段）", "怎么修" not in cb, True)
+
+    # 零落后：标题与正文照样更新，且**仍要发回执 + 关单**（不得回归）
+    calls.clear()
+    try:
+        _gh_run = fake
+        open_tracking_issue("oagentkit", "matrix-tools", [], [])
+    finally:
+        _gh_run = orig
+    check("零落后也改标题与正文",
+          any(c[:3] == ["gh", "issue", "edit"] for c in calls), True)
+    check("零落后仍发回执",
+          any(c[:3] == ["gh", "issue", "comment"] for c in calls), True)
+    check("零落后仍关单",
+          any(c[:3] == ["gh", "issue", "close"] for c in calls), True)
+
+    if fails:
+        print("❌ 跟踪 issue 更新自测失败：")
+        for f in fails:
+            print(f"   - {f}")
+        return 1
+    print("✅ 跟踪 issue 更新自测通过"
+          "（标题随读数变 / 正文带取数时刻与最新清单 / 评论只留摘要 / 零落后仍回执关单）")
+    return 0
+
+
 # ---------------------------------------------------------------- 自测
 
 def selftest() -> int:
@@ -853,6 +1060,9 @@ def selftest() -> int:
         for f in fails:
             print(f"   - {f}")
         return 1
+    rc = selftest_tracking_issue()
+    if rc != 0:
+        return rc
     rc = selftest_push_modes()
     if rc != 0:
         return rc
