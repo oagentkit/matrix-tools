@@ -834,13 +834,32 @@ def selftest() -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # ── #308 选型 C：U+FFFD 位置级通配（历史提交正文含替换字符）──
+    exp_fffd = ("## [v1.0.0]\n\n### 新增(x)：主题\n\n"
+                "同一\ufffd\ufffd\ufffd上下文窗口在两处算出两个结果\n")
+    com_ok = ("## [v1.0.0]\n\n### 新增(x)：主题\n\n"
+              "同一个上下文窗口在两处算出两个结果\n")
+    g_ok, r_ok = _coverage_gaps(exp_fffd, com_ok)
+    check("U+FFFD 位置级放宽: 覆盖通过", g_ok, [])
+    check("U+FFFD 放宽可见计数", len(r_ok), 1)
+    # 反证①：非损坏位置的真实差异仍判红（不能整段吞）
+    com_bad = ("## [v1.0.0]\n\n### 新增(x)：主题\n\n"
+               "同一个上下文窗口在两处算出三处结果\n")
+    g_bad, _ = _coverage_gaps(exp_fffd, com_bad)
+    check("非 U+FFFD 位置的差异仍判红", len(g_bad) >= 1, True)
+    # 反证②：整段乱码 vs 完全不同的正文 ⇒ 不被通配吞掉
+    exp_corrupt = "## [v1.0.0]\n\n### 新增(x)：主题\n\n" + "\ufffd" * 8 + "\n"
+    com_diff = "## [v1.0.0]\n\n### 新增(x)：主题\n\n完全不相干的另一段内容\n"
+    g_corrupt, _ = _coverage_gaps(exp_corrupt, com_diff)
+    check("整段乱码不被通配吞掉", len(g_corrupt) >= 1, True)
+
     if fails:
         print("❌ gen_changelogs 自测失败：")
         for f in fails:
             print(f"   - {f}")
         return 1
     print("✅ gen_changelogs 自测通过（预写→提交→打 tag 端到端自洽，"
-          "两种发版打法产出一致）")
+          "两种发版打法产出一致；U+FFFD 位置级通配含双向反证）")
     return 0
 
 
@@ -867,8 +886,62 @@ def _norm_line(s: str) -> str:
     return " ".join((s or "").split())
 
 
-def _coverage_gaps(expected: str, committed: str) -> list[str]:
-    """提交版是否覆盖了重生成结果里的**全部内容** → 缺失清单（空 = 覆盖完整）。
+FFFD = "\ufffd"
+
+
+def _fffd_pattern(line: str) -> "re.Pattern[str]":
+    """把一行里**连续的 U+FFFD** 换成有界通配，其余字符原样转义。
+
+    为什么是「位置级」而不是「整段 normalize」：整段去掉 U+FFFD 再比，会把
+    「整段内容乱码」也吞掉（两边都变短/变空 ⇒ 相等）⇒ 门禁对真损坏失明。
+    保留所有非 U+FFFD 字符逐字匹配 + 只在损坏位置开洞，非损坏位置的任何
+    差异仍会判红（#308 选型 C 的硬约束）。
+
+    界宽：一个 U+FFFD 最多吞 4 个字符（坏字节可能被替换成多个替换符或反之；
+    给足 4 倍余量，同时不让通配吞掉整行）。
+    """
+    parts: list[str] = []
+    i = 0
+    while i < len(line):
+        if line[i] == FFFD:
+            j = i
+            while j < len(line) and line[j] == FFFD:
+                j += 1
+            parts.append(".{1,%d}" % (4 * (j - i)))
+            i = j
+        else:
+            parts.append(re.escape(line[i]))
+            i += 1
+    return re.compile("^" + "".join(parts) + "$")
+
+
+def _line_match(committed_line: str, expected_line: str) -> tuple[bool, bool]:
+    """→ (是否匹配, 是否靠 U+FFFD 位置级放宽)。
+
+    精确相等 ⇒ (True, False)。任一侧含 U+FFFD 时，用含损坏字符的一侧作模式
+    （两侧都有则用 expected 侧作模式）去全匹配另一侧；匹配成功即「放宽」。
+    """
+    if committed_line == expected_line:
+        return True, False
+    if FFFD not in committed_line and FFFD not in expected_line:
+        return False, False
+    pattern_src = expected_line if FFFD in expected_line else committed_line
+    text = committed_line if pattern_src is expected_line else expected_line
+    # 整行都是 U+FFFD（没有任何字面锚点）⇒ 无法做位置级校验：
+    # 一条纯通配 `.{1,N}` 会匹配任意文本（「整段乱码被吞掉」）。
+    # 判不了 ≠ 通过 ⇒ 不匹配（fail closed），除非两侧逐字相等（上面已判）。
+    if not pattern_src.replace(FFFD, ""):
+        return False, False
+    if _fffd_pattern(pattern_src).fullmatch(text):
+        return True, True
+    return False, False
+
+
+def _coverage_gaps(expected: str, committed: str) -> tuple[list[str], list[str]]:
+    """提交版是否覆盖了重生成结果里的**全部内容** → (缺失清单, 放宽清单)。
+
+    缺失清单空 = 覆盖完整；放宽清单记录「靠 U+FFFD 位置级通配才算匹配」的行
+    （历史提交正文含替换字符；#308 选型 C），必须**可见**地打出来。
 
     ## 判据：两级覆盖（issue matrix-tools#41）
 
@@ -898,6 +971,7 @@ def _coverage_gaps(expected: str, committed: str) -> list[str]:
     exp = _sections(expected)
     com = _sections(committed)
     gaps: list[str] = []
+    relaxed: list[str] = []
     for v, exp_lines in exp.items():
         if v not in com:
             gaps.append(f"[{v}] 整个版本段缺失")
@@ -909,20 +983,25 @@ def _coverage_gaps(expected: str, committed: str) -> list[str]:
                 continue          # 空行是排版，不参与覆盖判定
             want = _norm_line(ln)
             hit = -1
+            relaxed_here = False
             for i in range(pos, len(com_lines)):
-                if _norm_line(com_lines[i]) == want:
+                ok, was_relaxed = _line_match(_norm_line(com_lines[i]), want)
+                if ok:
                     hit = i
+                    relaxed_here = was_relaxed
                     break
             if hit < 0:
                 gaps.append(f"[{v}] {ln.strip()}")
             else:
                 pos = hit + 1
+                if relaxed_here:
+                    relaxed.append(f"[{v}] {ln.strip()}")
     # 版本段的顺序也守（提交版应按版本倒序）
     exp_order = list(exp)
     com_order = [v for v in com if v in exp]
     if com_order != [v for v in exp_order if v in com]:
         gaps.append(f"版本段顺序不一致：提交版 {com_order}，重生成 {exp_order}")
-    return gaps
+    return gaps, relaxed
 
 
 def _print_diff(cur: str, content: str, limit: int = 20) -> None:
@@ -1028,7 +1107,14 @@ def main() -> int:
             return 0
         # 默认：两级覆盖（issue matrix-tools#41）。
         # 提交版可以更丰富（手写发布说明留着），但**缺内容仍然是红的**。
-        gaps = _coverage_gaps(content, cur)
+        gaps, relaxed = _coverage_gaps(content, cur)
+        if relaxed:
+            print(f"ℹ️  {args.repo}: U+FFFD 位置级放宽 {len(relaxed)} 处"
+                  "（历史提交正文含替换字符；仅损坏位置开洞，非 U+FFFD 差异仍判红）")
+            for r in relaxed[:5]:
+                print(f"     · {r}")
+            if len(relaxed) > 5:
+                print(f"     …（共 {len(relaxed)} 处）")
         if gaps:
             print(f"❌ {args.repo} 的 CHANGELOG.md 未覆盖 git 历史里的全部内容"
                   f"（缺 {len(gaps)} 处）")
