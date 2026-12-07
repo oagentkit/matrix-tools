@@ -304,6 +304,12 @@ jobs:
 
   floor-bumps:
     name: Floor bumps (依赖地板抬高的登记对账)
+    # #314 选型：**schedule-only 审计器**（2026-12-07 授权）。
+    # 它读的是各仓远端当前状态（不是 PR 内容）⇒ 任何并发发版都会立刻让矩阵
+    # 源过期；挂在 push 上等于「别人一打 tag，主干 CI 就红」（实测 45 分钟三连红）。
+    # ⇒ 只在 schedule（与手动 dispatch 被显式排除）跑：审计照常判红，
+    #    但不再把并行发版方的动作变成主干硬门禁。发版方义务见 AGENTS.md「发版」。
+    if: github.event_name == 'schedule'
     # `floorBumps` 登记每一版**抬了依赖地板**的事实。它对下游的意义是：
     # 「这一版会让你的构建红，除非你跑 go mod tidy」。
     # 实测机制（零网络合成样本）：消费方 go.mod 锁 depB v1.0.0、上游 depA v1 → 构建绿；
@@ -889,6 +895,9 @@ jobs:
 
   latest-field:
     name: Latest field (latest ↔ 远端最新 tag)
+    # #314 选型：**schedule-only 审计器**（2026-12-07 授权）——同 floor-bumps：
+    # 读远端当前 tag ⇒ 并发发版即过期；挂 push 会让主干 CI 被外部动作顶红。
+    if: github.event_name == 'schedule'
     # versions.json 是机器可读权威源，它的 latest 字段写着每个仓的「当前最新版本」。
     # 实测：facade 的 latest 停在 v1.8.20，而真实 tag 已是 v1.8.21，
     # 而 drift 门禁**明确忽略** latest（离线取不到），全 CI 无人在查——
