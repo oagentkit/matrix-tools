@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 6,
   "moduleCount": 16,
-  "packageCount": 158,
+  "packageCount": 159,
   "modules": [
     {
       "repo": "textx",
@@ -8422,7 +8422,7 @@
       "repo": "goagent-runtime",
       "url": "https://github.com/yi-nology/goagent-runtime",
       "tier": 5,
-      "latest": "v0.13.0",
+      "latest": "v0.14.0",
       "packages": [
         {
           "pkg": "chat",
@@ -8502,6 +8502,10 @@
         {
           "pkg": "externalharness",
           "importPath": "github.com/yi-nology/goagent-runtime/externalharness"
+        },
+        {
+          "pkg": "externalharness/container",
+          "importPath": "github.com/yi-nology/goagent-runtime/externalharness/container"
         },
         {
           "pkg": "artifactstore",
