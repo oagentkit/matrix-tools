@@ -342,6 +342,11 @@ python3 scripts/release.py --root <矩阵根> prewrite --repo agent --version v0
 python3 scripts/release.py --root <矩阵根> tag --repo agent --version v0.10.1
 
 # 3. 刷新矩阵源并同步站点副本（过去这一步不在任何 runbook 里）
+#    ⚠️ **tag 之后必须立刻跑，不可延后（#314）**：`Latest field` / `Floor bumps`
+#    读的是各仓**远端当前状态** ⇒ 任何一次发版不跟这一步，矩阵源立刻过期。
+#    这两个 job 已于 2026-12-07 改成 **schedule-only 审计器**（不再把并发发版的
+#    动作变成主干 push 硬门禁），所以欠账不会当场红——只会累积到下一次整点审计。
+#    发版方义务不变：tag 完成即跑 sync-matrix。
 #    floorBumps 也在这里**现算**（它读各仓相邻两个 tag 处的 go.mod 差异），
 #    所以各仓克隆必须是**完整**的（不是浅克隆、tag 要齐）；
 #    取不到时工具会退化成「搬运既有值」，报告里会报**黄灯**——那意味着
