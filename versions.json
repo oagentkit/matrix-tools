@@ -8794,6 +8794,22 @@
               "to": "v0.82.0"
             }
           ]
+        },
+        {
+          "version": "v0.14.0",
+          "date": "2026-12-07",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/workflow",
+              "from": null,
+              "to": "v0.11.6"
+            },
+            {
+              "dep": "github.com/yi-nology/goagent-kernel",
+              "from": "v0.82.0",
+              "to": "v0.85.0"
+            }
+          ]
         }
       ]
     }
