@@ -9,9 +9,7 @@
     "0": "基础层：零重量级第三方地板（纯 stdlib / 第一方基座），可被零依赖核心安全依赖",
     "1": "能力层：依赖 tier0，仍不引重量级第三方 SDK",
     "2": "集成层：依赖 tier0/tier1 + 重第三方地板（eino / mcp-go / milvus / 驱动…）",
-    "3": "编排层：依赖 llm 等 tier2 门面",
-    "4": "编排判据层：依赖 guardx/toolgate 等 tier0~2，编排判据单源（ADR-0010）",
-    "5": "装配层：依赖 goagent-kernel + agent，只接线不另写判据"
+    "3": "编排层：依赖 llm 等 tier2 门面"
   },
   "modules": [
     {
@@ -74,9 +72,9 @@
         "notifyx",
         "notifyx/hook"
       ],
-        "nestedPackageDirs": [
-          "notifyx/hook"
-        ],
+      "nestedPackageDirs": [
+        "notifyx/hook"
+      ],
       "heavyDeps": [],
       "hardConstraint": "procx 不能并入 tools —— 它同时被 tier1 的 mcpkit/promptx 使用，并入会造成 tier1→tier2 分层倒挂",
       "ghDescription": "Agent 进程运行时——LLM token 流式节控/泛型事件总线/子进程最小环境/运行时热插拔/生命周期钩子",
@@ -337,9 +335,9 @@
         "ontology",
         "embedtest"
       ],
-        "nestedPackageDirs": [
-          "wiki/fsstore"
-        ],
+      "nestedPackageDirs": [
+        "wiki/fsstore"
+      ],
       "heavyDeps": [
         "github.com/cloudwego/eino",
         "github.com/milvus-io/milvus-sdk-go/v2",
@@ -535,303 +533,13 @@
         "dispatch": "通用派发守卫：allow 矩阵 + 深度上限 + 自派发拒绝",
         "clarify": "澄清与标准化词表内核"
       }
-    },
-    {
-      "repo": "goagent-kernel",
-      "tier": 4,
-      "desc": "多智能体编排判据层——状态机/副作用闸/续跑/介入/事件面的确定性机制",
-      "packages": [
-        "archcheck",
-        "artifact",
-        "artifact/artifacttest",
-        "backend",
-        "checkpoint",
-        "commitgate",
-        "contract",
-        "controlplane",
-        "coord",
-        "cost",
-        "deadline",
-        "delegate",
-        "delegate/delegatetest",
-        "delta",
-        "dispatch",
-        "drain",
-        "egress",
-        "eval",
-        "eventbus",
-        "finalize",
-        "gatecheck",
-        "guardset",
-        "handoff",
-        "hookengine",
-        "invocation",
-        "invocation/invocationtest",
-        "metrics",
-        "ownership",
-        "preset",
-        "protocol",
-        "ptc",
-        "raceprobe",
-        "reconcile",
-        "retryplan",
-        "runner",
-        "runner/runnertest",
-        "scheduling",
-        "sideeffect",
-        "sidetest",
-        "skilldisclose",
-        "sop",
-        "statemachine",
-        "steer",
-        "taskboard",
-        "taskboard/boardtest",
-        "tenant",
-        "tooldisclose",
-        "trajectory",
-        "watchdog",
-        "worker",
-        "worktree"
-      ],
-      "nestedPackageDirs": [
-        "artifact/artifacttest",
-        "delegate/delegatetest",
-        "invocation/invocationtest",
-        "runner/runnertest",
-        "taskboard/boardtest"
-      ],
-      "heavyDeps": [
-        "github.com/dop251/goja",
-        "github.com/santhosh-tekuri/jsonschema/v6",
-        "golang.org/x/tools",
-        "gopkg.in/yaml.v3"
-      ],
-      "ghDescription": "多智能体编排通用内核：编排是代码，LLM 只做单环节——确定性编排的机制面（报告协议/状态机/事件总线/副作用闸/续跑契约/介入面），不认识任何领域概念",
-      "topics": [
-        "go",
-        "agent",
-        "orchestration",
-        "sideeffect",
-        "checkpoint"
-      ],
-      "agentNotes": "### 分层口径（v0.70 确立，ADR-0010）\n\n- **纯基础设施→oekit；工具/沙箱/执行安全→oagentkit（guardx/tools）；编排判据→本仓；装配/参考实现→goagent-runtime。** 按概念域分派，不按实现依赖分派。\n- 判定口诀：「这个包需要知道自己在给谁干活吗？」需要 → 编排域留本仓；对话域判据已上抛（roundguard→agent、budget/spill/offload→textx、pending/sessionref/memorypipe→promptx，v0.77.0）。\n- 本仓不 import 领域词表；门禁由自带 archcheck + architecture-policy.yaml 强制（策略先行：新依赖方向先改 policy 再写代码）。\n- 发版是**纯 git tag + 自有 releasecheck 门禁**，不走 matrix release.py；CHANGELOG 由 gen_changelogs.py 生成。\n- 2026-11-26 归属回迁：oagentkit → yi-nology org，module path 为 github.com/yi-nology/goagent-kernel（v0.80.0 起；v0.77.0-v0.79.0 的 oagentkit tag 只能经 oagentkit 路径消费）。",
-      "loggingRule": "- 日志走 `oekit/logx`；编排事件优先走 `eventbus`（结构化、可投影），日志只留人读的判据结论。",
-      "pkgDesc": {
-        "contract": "编排引擎↔宿主状态的唯一边界（纯接口面，零实现）",
-        "statemachine": "环节状态机：条件迁移的纯函数件",
-        "protocol": "统一报告协议：Report 契约 + 五级容错解析 + 白名单校验 + Markdown 渲染",
-        "eventbus": "进程内有损广播 + durable 发布面 + event-tail 补灌（Store 由宿主实现）",
-        "checkpoint": "编排续跑契约：进度快照 + CAS + 「续跑而非重放」恢复判定",
-        "commitgate": "环节终态独占提交闸（凭令牌放闸/释放）",
-        "sideeffect": "副作用「至多一次」跨进程契约：幂等键 + 租约 + 栅栏令牌 + 结果未知态",
-        "sidetest": "sideeffect.Store 共享契约测试套件（宿主存储实现跑同一套断言）",
-        "taskboard": "多 agent 任务板：DAG 依赖 + 认领租约 + 接管代次（boardtest 契约套件随行）",
-        "worker": "任务驱动循环：注册→心跳→领取→续期→恢复→退出",
-        "controlplane": "介入契约：任务查看/运行状态/失败诊断/人工介入 + Store 原子提交",
-        "invocation": "工具调用账本：崩溃后调用身份存续（planned/failed 终态）",
-        "scheduling": "Agent 调度判据面：优先级/加权公平/配额/背压（纯函数，不做队列不做执行）",
-        "dispatch": "改派失败面：三档分类 + 两级判定 + 改派环（可达性归上游 agent/dispatch）",
-        "ptc": "程序化工具编排沙箱：模型写程序→VM 执行→经 bindings 调宿主工具（三重预算）",
-        "tooldisclose": "渐进式工具披露：确定性打分检索换完整 schema + 两类失败二分执行门禁",
-        "guardset": "守卫装配契约：多守卫合成一条拒绝（接上游 guardx/invoke）",
-        "egress": "出口策略：三档单调可比 + 兑现判据 + 强度（declared/enforced 分开）",
-        "gatecheck": "审批层×沙箱层联合判据（两层都同意才放行）",
-        "preset": "具名不可变组合件（egress+gatecheck 预设）",
-        "backend": "任务式执行后端契约（EgressEnforcer/Capable/Spec）",
-        "trajectory": "事件→轨迹行的投影判据（实测/估算不混用）",
-        "watchdog": "被动配对不变量监视（只告警不裁决）",
-        "drain": "优雅排水：轮 ctx 与根 ctx 取消脱钩 + 在途轮收敛",
-        "delta": "增量节流的编排层：(kind,iteration) 键控 + 确定性收口（底座=runtime/pacer）",
-        "retryplan": "重试处置决策：幂等键重放 vs 原样重发的编排级合成（判据=上游 toolfail）",
-        "deadline": "会话级墙钟锚点（首轮认领写一次、续跑轮沿用）",
-        "finalize": "中止→终态四分路由",
-        "steer": "运行中接管五件套",
-        "handoff": "跨进程交接契约（交接点/幂等键/回执地址/时限四问）",
-        "delegate": "异构委托契约面",
-        "delegate/delegatetest": "delegate.Executor 共享契约测试套件（宿主把外部 Harness 适配器接进来跑同一套断言）",
-        "ownership": "跨区域所有权权威（提交栅栏纯判据）",
-        "coord": "Board/Store 适配形态约定（控制面/集群面共用）",
-        "tenant": "多租户判据面：隔离/配额/权限上下文（数据面归宿主）",
-        "cost": "运行成本治理口径面",
-        "metrics": "内核指标口径契约面（名称/类型/维度/基数上界单一来源）",
-        "eval": "录制/重放/差异（轨迹回放判定）",
-        "reconcile": "启动对账/归因收敛",
-        "raceprobe": "race 门禁失败形态判定（纯函数层）",
-        "hookengine": "hook 匹配/超时/fail-closed 裁决判据（传输协议归上游 runtime/hookx）",
-        "skilldisclose": "技能披露三信号确定性挑选（与 skillkit/skill 邻接）",
-        "worktree": "工作区冲突判据（声明面）",
-        "archcheck": "架构门禁执行体（可被宿主复用：policy 声明面→逐条判定）",
-        "artifact": "产物完整性契约面（K-04）：Digest/Ref 不可变引用、WorkspaceRevision、Manifest 清单、Lineage 血缘、RegisteredEvent 形状——只给契约与判据，不存内容",
-        "artifact/artifacttest": "artifact 解析器的共享契约套件：读出内容须与引用摘要相符、未知引用 fail-closed（显式接入＝声明满足契约）",
-        "runner": "执行体能力声明与确定性匹配契约（K-05）：Descriptor/Requirements/Match——缺能力/隔离不足/配额不足/亲和冲突四类原因全可判",
-        "runner/runnertest": "runner 选择器的共享契约套件：四类拒绝可判、亲和命中、无候选可判、同输入选择确定",
-        "sop": "版本化 SOP 执行契约（非执行引擎）：定义/版本/运行/步骤尝试四层身份 + 五类节点 + 确定性计划 + 失败策略"
-      },
-      "dependsOn": [
-        "guardx",
-        "runtime",
-        "toolgate",
-        "toolname"
-      ],
-      "oekitAnalog": "workflow",
-      "org": "yi-nology"
-    },
-    {
-      "repo": "goagent-runtime",
-      "tier": 5,
-      "desc": "Agent 运行时装配层——把 goagent-kernel 判据装配成业务可直接用的 runtime",
-      "qualifier": "Agent 应用运行时装配层（tier5）——非 oagentkit/runtime",
-      "packages": [
-        "chat",
-        "pipeline",
-        "agentloop",
-        "adjudicate",
-        "storage",
-        "storage/sqlitestore",
-        "sqliteadapter",
-        "pgstore",
-        "runtime",
-        "cluster",
-        "observe",
-        "containerbackend",
-        "bridge/llmchat",
-        "bridge/einotool",
-        "bridge/einochat/convert",
-        "trace",
-        "agentiface",
-        "preset",
-        "externalharness",
-        "externalharness/container",
-        "artifactstore",
-        "artifactstore/artifactstoretest",
-        "artifactstore/localfs",
-        "artifactstore/s3",
-        "control",
-        "profile",
-        "workflow",
-        "workspace"
-      ],
-      "nestedPackageDirs": [
-        "storage/sqlitestore",
-        "bridge/llmchat",
-        "bridge/einotool",
-        "bridge/einochat/convert",
-        "artifactstore/artifactstoretest",
-        "artifactstore/localfs",
-        "artifactstore/s3",
-        "externalharness/container"
-      ],
-      "nestedModules": [
-        {
-          "path": "bridge",
-          "module": "github.com/yi-nology/goagent-runtime/bridge",
-          "desc": "LLM SDK 边嵌套模块（llm → cloudwego/eino 只出现在 bridge 内，主 module 零 LLM SDK import，ADR-0003）——独立版本线：嵌套模块打 bridge/vX.Y.Z tag；主仓 vX.Y.Z 的模块 zip **不含** bridge 目录（Go 模块 zip 排除嵌套 module 目录），故这些包的版本线必须经 packages[].module 指回本模块，否则机器按仓级版本取包必然失败（module v0.10.0 found, but does not contain package）",
-          "packages": [
-            {
-              "pkg": "bridge/llmchat",
-              "importPath": "github.com/yi-nology/goagent-runtime/bridge/llmchat"
-            },
-            {
-              "pkg": "bridge/einotool",
-              "importPath": "github.com/yi-nology/goagent-runtime/bridge/einotool"
-            },
-            {
-              "pkg": "bridge/einochat/convert",
-              "importPath": "github.com/yi-nology/goagent-runtime/bridge/einochat/convert"
-            }
-          ]
-        },
-        {
-          "path": "artifactstore/s3",
-          "module": "github.com/yi-nology/goagent-runtime/artifactstore/s3",
-          "desc": "产物存储 SPI 的对象存储（S3）适配器——独立版本线：嵌套模块打 artifactstore/s3/vX.Y.Z tag；主仓 vX.Y.Z 的模块 zip **不含** artifactstore/s3 目录（Go 模块 zip 排除嵌套 module 目录），故该包版本线必须经 packages[].module 指回本模块，否则机器按仓级版本取包必然失败（module vX.Y.Z found, but does not contain package）",
-          "packages": [
-            {
-              "pkg": "artifactstore/s3",
-              "importPath": "github.com/yi-nology/goagent-runtime/artifactstore/s3"
-            }
-          ]
-        }
-      ],
-      "heavyDeps": [
-        "github.com/jackc/pgx/v5",
-        "modernc.org/sqlite"
-      ],
-      "ghDescription": "Agent 运行时装配层：把 goagent-kernel 的确定性机制装配成业务方可直接用的 runtime（Loop/Pipeline/存储/事件接线与默认口径）",
-      "topics": [
-        "go",
-        "agent-runtime",
-        "agentloop",
-        "postgres",
-        "sqlite"
-      ],
-      "agentNotes": "### 判据单源纪律（ADR-0001/0002）\n\n- 判据全部来自 goagent-kernel 契约（sideeffect/taskboard/checkpoint/roundguard/eventbus），本仓**只做接线不另写第二套**：三套副作用闸实现（storage 内存/sqliteadapter/pgstore）都跑 kernel `sidetest` 共享套件。\n- **驱动边分包**：`storage` 纯判据零驱动（scripts/check-dep-edges.sh 门禁）；驱动只落在 sqliteadapter/pgstore。\n- **LLM SDK 边嵌套模块**：`bridge`（独立 go.mod）承载 llm/eino 适配器（llmchat/einotool），主 module 零 LLM SDK import（ADR-0003）；不用 bridge 的宿主依赖图里没有 eino。\n- 命名消歧：`oagentkit/runtime`（tier 0）是家族生命周期原语仓（hookx/hotplug/notifyx/pacer/progress）；本仓是装配层，`goagent-` 前缀即家族装配层约定。\n- 发版纯 git tag；2026-11-26 归属回迁：oagentkit → yi-nology org（v0.8.0 起；v0.7.0-v0.7.1 的 oagentkit tag 只能经 oagentkit 路径消费）。",
-      "loggingRule": "- 日志走 `oekit/logx`；loop/cluster 的关键事件（审批挂起/接管/对账）经 `eventbus` 发结构化事件。",
-      "pkgDesc": {
-        "chat": "供应商中立模型窄接口（单方法非流式契约保底 + Delta 流式承载 + DeltaAggregator 归并器）",
-        "pipeline": "工具注册与副作用施加映射（幂等键/资源互斥/重试安全声明 → kernel sideeffect）",
-        "agentloop": "可恢复回合循环：预算→模型→审批→施加→Joint 联合提交→账本续跑",
-        "adjudicate": "副作用未知态的周期裁决框架（枚举→grace→Resolver 链→kernel Runner.Reconcile）",
-        "storage": "存储判据面 Provider 聚合契约 + 内存实现（零驱动边）",
-        "storage/sqlitestore": "standalone 形态 SQLite Provider 绑定（驱动边只在此包）",
-        "sqliteadapter": "SQLite(WAL) 参考实现：11 面统一门面（kernel 契约套件同源）",
-        "pgstore": "PostgreSQL 参考实现：11 面统一门面 + Outbox 事件面 + SIGKILL 故障恢复 e2e",
-        "runtime": "模板装配（NewEmbedded 内存 / NewStandalone SQLite）",
-        "cluster": "多副本模板装配（PG + worker 池：认领/租约/接管代次/跨副本事件面）",
-        "observe": "eventbus → 宿主回调薄适配",
-        "containerbackend": "容器执行后端参考实现（Docker/K8s Job）——宿主抄它不 import 它",
-        "bridge/llmchat": "钦定适配器：oagentkit/llm → chat.Model（嵌套模块，LLM SDK 边只在 bridge）",
-        "bridge/einotool": "钦定适配器：eino InvokableTool → pipeline.Tool（副作用闸字段不猜）",
-        "bridge/einochat/convert": "eino↔chat 纯形状映射（消息/工具规格/工具调用）——llmchat 与宿主各持一份转换实现必然漂移，故收敛为一份（#60）",
-        "preset": "五形态标准装配（真装配非转发，ADR-004 落地面）：Simple/ReAct/Workflow/Multi/Long-running 各自默认口径——装配→会话→Run→Close 一体",
-        "externalharness": "外部 Coding Harness（Codex / Claude Code / OpenCode / 通用 CLI）执行装配面：把宿主 Adapter 接到 kernel delegate.Executor 契约上（Experimental）",
-        "externalharness/container": "External Harness 的容器执行后端装配：把同一条 argv 跑进 containerbackend.SessionBackend 驻留环境（Docker/K8s/OpenSandbox 由宿主注入）——超时/取消/截断仍按进程事实覆盖 Adapter 的解析结果（Experimental）",
-        "artifactstore": "产物存储 SPI（Runtime 装配层 R-04）：判据归 kernel artifact，落库形态由适配器选",
-        "artifactstore/artifactstoretest": "artifactstore 存储适配器的共享契约套件：摘要相符 + 未知引用 fail-closed",
-        "artifactstore/localfs": "产物存储 SPI 的本地文件系统适配器（参考实现）",
-        "artifactstore/s3": "产物存储 SPI 的对象存储（S3）适配器——独立版本线的嵌套模块",
-        "control": "会话控制面装配：指令先落地、安全点消费、存储版本+运行代次双条件 CAS、指令 ID 幂等、进程重启后未消费指令可恢复",
-        "profile": "Agent Execution Profile 契约与装配接口：一份版本化声明，Runtime/Cluster/Remote/SessionOptions 四种配置面共用",
-        "workflow": "定步流程执行器装配层：身份+生命周期+持久化+变量+组合；控制流复用 oekit/workflow（不实现第二套流程引擎）",
-        "workspace": "Workspace 生命周期装配：task/run/session/shared-readonly/isolated-writable 五类作用域挂到会话驻留面"
-      },
-      "dependsOn": [
-        "agent",
-        "goagent-kernel",
-        "guardx"
-      ],
-      "oekitAnalog": "bootstrap",
-      "org": "yi-nology"
     }
   ],
   "mechanisms": [
     {
-      "id": "lifecycle",
-      "name": "生命周期",
-      "owners": [
-        {
-          "scope": "任务/会话状态词表与终态判定（AllStatuses/ClassifyStatus，Stable）",
-          "pkg": "goagent-kernel/contract"
-        }
-      ],
-      "claims": [],
-      "consumers": [
-        "goagent-runtime"
-      ],
-      "keywords": [
-        "lifecycle"
-      ],
-      "exempt": [],
-      "note": "状态词表单源在 contract（statemachine 的常量是其别名，kernel#354/#357）；agent/agentrun 的 Run 迭代生命周期是编排层自有循环控制、不承载任务状态；进程级钩子归 runtime/hookx（机制件，非状态判定）。"
-    },
-    {
       "id": "timeout",
       "name": "超时",
       "owners": [
-        {
-          "scope": "会话墙钟错误身份（ErrSessionDeadline 定义处，#333 别名自 contract）",
-          "pkg": "goagent-kernel/deadline"
-        },
         {
           "scope": "超时的失败归类与重发语义（ClassTransient 含超时；可重试≠可重发）",
           "pkg": "guardx/toolfail"
@@ -839,7 +547,6 @@
       ],
       "claims": [],
       "consumers": [
-        "goagent-kernel",
         "toolgate"
       ],
       "keywords": [
@@ -858,11 +565,8 @@
           "pkg": "guardx/toolfail"
         }
       ],
-      "claims": [
-        "goagent-kernel/retryplan"
-      ],
+      "claims": [],
       "consumers": [
-        "goagent-kernel",
         "toolgate"
       ],
       "keywords": [
@@ -886,7 +590,6 @@
       ],
       "claims": [],
       "consumers": [
-        "goagent-kernel",
         "toolgate"
       ],
       "keywords": [
@@ -897,29 +600,6 @@
       "note": "两层分类轴：toolfail=调用失败语义单源，mcpkit/iface=MCP 协议层分类，两者映射对齐由 oagentkit/mcpkit#173 conformance 钉住；llm 根包 RetryHint bool 分类收编进行中（oagentkit/llm#234）。"
     },
     {
-      "id": "state",
-      "name": "状态",
-      "owners": [
-        {
-          "scope": "环节状态枚举与谓词（Valid/枚举；词表值别名 contract #354/#357）",
-          "pkg": "goagent-kernel/statemachine"
-        }
-      ],
-      "claims": [],
-      "consumers": [],
-      "keywords": [
-        "state",
-        "statemachine"
-      ],
-      "exempt": [
-        {
-          "pkg": "promptx/filestate",
-          "reason": "文件读写一致性状态——promptx 域自持，词面命中但非任务状态机"
-        }
-      ],
-      "note": "词表值单点定义在 contract（#357：statemachine 常量是别名）；矩阵内零 import——enum 出口是宿主面（enum.go 头注释：宿主接编排协议要知道合法状态）。"
-    },
-    {
       "id": "scheduling",
       "name": "任务调度",
       "owners": [
@@ -928,24 +608,14 @@
           "pkg": "agent/dispatch"
         },
         {
-          "scope": "优先级/公平/配额/背压（怎么排）",
-          "pkg": "goagent-kernel/scheduling"
-        },
-        {
           "scope": "并发执行调度（同时跑几个）",
           "pkg": "toolgate/toolsched"
-        },
-        {
-          "scope": "改派失败面（失败后还能不能再派、派给谁）",
-          "pkg": "goagent-kernel/dispatch"
         }
       ],
       "claims": [
         "agent/blackboard"
       ],
-      "consumers": [
-        "goagent-runtime"
-      ],
+      "consumers": [],
       "keywords": [
         "sched",
         "dispatch"
@@ -966,8 +636,7 @@
             "depth"
           ],
           "repos": [
-            "agent",
-            "goagent-kernel"
+            "agent"
           ],
           "note": "递归上限单源 = agent/dispatch.Guard maxDepth/AssertDepth；kernel/dispatch 是改派失败面（failover），共居 dispatch 名下但判据正交（ADR-001 附录 §六）"
         },
@@ -982,19 +651,6 @@
             "toolgate"
           ],
           "note": "唯一并发调度仓 toolgate/toolsched；kernel 无对应物且不该有（调度判据归属 kernel ADR-0009）"
-        },
-        {
-          "id": "ordering",
-          "scope": "优先级/公平/配额/背压（怎么排）",
-          "keywords": [
-            "sched",
-            "priority",
-            "backpressure"
-          ],
-          "repos": [
-            "goagent-kernel"
-          ],
-          "note": "单源 kernel/scheduling；MaxQueue 是队列深度（背压轴）不是派发递归深度——同词异义不许并（ADR-001 附录 §六）"
         },
         {
           "id": "budget",
@@ -1025,10 +681,6 @@
       "name": "事件",
       "owners": [
         {
-          "scope": "任务事件词表（机制层 snake_case 单源）",
-          "pkg": "goagent-kernel/eventbus"
-        },
-        {
           "scope": "泛型钩子传输（带超时 Hook Runner）",
           "pkg": "runtime/hookx"
         },
@@ -1042,13 +694,9 @@
         }
       ],
       "claims": [
-        "runtime/notifyx/hook",
-        "goagent-kernel/hookengine"
+        "runtime/notifyx/hook"
       ],
-      "consumers": [
-        "goagent-runtime",
-        "goagent-kernel"
-      ],
+      "consumers": [],
       "keywords": [
         "event",
         "hook",
@@ -1057,38 +705,6 @@
       ],
       "exempt": [],
       "note": "词表分层单源：机制层 kernel/eventbus（snake_case ~40 事件）+ 应用层 goagent-runtime run_*/worker_*（runtime#42 裁决）；runtime/progress 是泛型有损广播、与任务事件语义不同（llms.txt 易踩坑条目「progress 撞名但语义相反」指的是它与 oekit/concurrency/progress）；hookengine 是 kernel 侧消费 hookx 的引擎。"
-    },
-    {
-      "id": "recovery",
-      "name": "恢复",
-      "owners": [
-        {
-          "scope": "断点与续跑（Snapshot/Resume）",
-          "pkg": "goagent-kernel/checkpoint"
-        }
-      ],
-      "claims": [
-        "goagent-kernel/reconcile",
-        "goagent-kernel/finalize",
-        "goagent-kernel/ownership",
-        "goagent-kernel/drain",
-        "goagent-kernel/watchdog"
-      ],
-      "consumers": [
-        "goagent-runtime"
-      ],
-      "keywords": [
-        "checkpoint",
-        "reconcile",
-        "resume",
-        "recover",
-        "drain",
-        "finalize",
-        "ownership",
-        "watchdog"
-      ],
-      "exempt": [],
-      "note": "checkpoint 断点/恢复是恢复面的跨仓提供方（goagent-runtime 经 loadHistory/commit 消费）；reconcile 对账、finalize 终态收敛、ownership 租约、watchdog 配对监控、drain 停机排水是同族包（kernel#527 Recovery Plane 清单；drain 不写终态、留给启动对账）。两套分类正交：#527 按 kernel 仓内平面切，本表按跨仓机制族切，不互相改写。"
     }
   ],
   "infraRepos": [
@@ -1209,14 +825,7 @@
       "removedIn": "v0.17.0"
     }
   ],
-  "testOnlyPackages": [
-    {
-      "repo": "goagent-kernel",
-      "path": "worker/faultmatrix",
-      "module": "github.com/yi-nology/goagent-kernel/worker/faultmatrix",
-      "reason": "故障注入矩阵本体——只有 _test.go 的**测试专用目录**：go list 把它列为包、go test 会跑它，但它**不可被 import**（编译器报 no non-test Go files in <dir>）⇒ 不是库包，登记进矩阵会发布一条机器照着 import 就编译失败的 importPath（issue matrix-tools#300）"
-    }
-  ],
+  "testOnlyPackages": [],
   "droppedPackages": [
     {
       "pkg": "<root>",
