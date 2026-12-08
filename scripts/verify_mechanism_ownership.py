@@ -66,11 +66,15 @@ DEFAULT_MATRIX = HERE.parent / "modules.json"
 # ⚠️ 这组参数必须**无副作用**、且能让脚本**真正走完入口**（不能只让 argparse 早退）。
 SMOKE_ARGS = ["--matrix", "@repo/matrix-tools/modules.json"]
 
-# 评审承诺的八机制。删一个 ⇒ 红（改承诺面要过 review，不许静默缩表）。
+# 评审承诺的机制表。删一个 ⇒ 红（改承诺面要过 review，不许静默缩表）。
 # 加机制本身不红（新机制走 info），但新增后关键词网自动生效。
+# 五机制口径（2026-12-09）：goagent-kernel / goagent-runtime 注销出矩阵
+# （回归 yi-nology 独立演进），其承载的 lifecycle/state/recovery 三机制
+# 与 scheduling 的 kernel 落点、testOnlyPackages 的 faultmatrix 登记随仓
+# 离场——注销 PR 中过 review 缩表，非静默删减。
 EXPECTED_MECHANISM_IDS = (
-    "lifecycle", "timeout", "retry", "failure",
-    "state", "scheduling", "events", "recovery",
+    "timeout", "retry", "failure",
+    "scheduling", "events",
 )
 
 REQUIRED_TEXT = ("name", "note")
