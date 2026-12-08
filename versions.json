@@ -6773,7 +6773,7 @@
       "repo": "goagent-kernel",
       "url": "https://github.com/yi-nology/goagent-kernel",
       "tier": 4,
-      "latest": "v0.86.0",
+      "latest": "v0.90.0",
       "packages": [
         {
           "pkg": "archcheck",
@@ -8415,6 +8415,38 @@
               "to": "v0.71.0"
             }
           ]
+        },
+        {
+          "version": "v0.87.0",
+          "date": "2026-12-08",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.2",
+              "to": "v0.44.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.71.0",
+              "to": "v0.73.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.89.0",
+          "date": "2026-12-08",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.44.0",
+              "to": "v0.44.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.73.0",
+              "to": "v0.74.1"
+            }
+          ]
         }
       ]
     },
@@ -8422,7 +8454,7 @@
       "repo": "goagent-runtime",
       "url": "https://github.com/yi-nology/goagent-runtime",
       "tier": 5,
-      "latest": "v0.14.0",
+      "latest": "v0.14.4",
       "packages": [
         {
           "pkg": "chat",
@@ -8588,7 +8620,7 @@
         {
           "module": "github.com/yi-nology/goagent-runtime/bridge",
           "url": "https://github.com/yi-nology/goagent-runtime",
-          "latest": "bridge/v0.2.0",
+          "latest": "bridge/v0.3.0",
           "packages": [
             {
               "pkg": "bridge/llmchat",
@@ -8808,6 +8840,27 @@
               "dep": "github.com/yi-nology/goagent-kernel",
               "from": "v0.82.0",
               "to": "v0.85.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.14.1",
+          "date": "2026-12-08",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.2",
+              "to": "v0.44.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.71.0",
+              "to": "v0.73.0"
+            },
+            {
+              "dep": "github.com/yi-nology/goagent-kernel",
+              "from": "v0.85.0",
+              "to": "v0.86.0"
             }
           ]
         }
