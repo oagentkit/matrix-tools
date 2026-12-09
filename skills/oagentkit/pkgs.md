@@ -89,6 +89,7 @@
 | 子包 | 用途 |
 |---|---|
 | `audit` | 敏感操作的结构化审计留痕（自 guardx/audit 迁入）：字段值统一经 logredact 打码 |
+| `traceproj` | agent 事件流层级投影读模型：Session→Run→Turn→ToolCall 归拢 + tool_call→tool_result 按 call_id 配对计时 + usage「真零 vs 未上报」双计数；事件类型词表与载荷键全注入（不建第三份词表，宿主冻结面），纯读模型不落库不解释判据（Experimental） |
 
 ### queue（tier2）
 
@@ -133,6 +134,7 @@
 | 子包 | 用途 |
 |---|---|
 | `acpx` | CLI 编码 agent 统一调用（claude / codex / gemini / kimi / mcode 等） |
+| `acpx/codexparse` | codex exec --json JSONL 协议解析内核：会话多键名 / 消息多形态 / 失败分类（error·turn.failed·stream_error）/ 用量别名归一（只有费用不冒充用量）；全量 Scan 与流式 ScanLine 两形态共用一个内核，判据以 runtime externalharness 全量版为准合并（Experimental） |
 | `websearch` | 公开资料检索抽象，接口可插拔（缺省 SearXNG 自建实例） |
 | `workcopy` | Git 工作副本沙箱：隔离环境 + merge-base 校验 |
 | `sast` | 确定性 SAST 前置扫描（不执行被扫代码） |

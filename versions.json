@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 4,
   "moduleCount": 14,
-  "packageCount": 81,
+  "packageCount": 83,
   "modules": [
     {
       "repo": "textx",
@@ -1884,6 +1884,10 @@
           "pkg": "audit",
           "importPath": "github.com/oagentkit/obs/audit",
           "fromLegacy": "agentkit/audit"
+        },
+        {
+          "pkg": "traceproj",
+          "importPath": "github.com/oagentkit/obs/traceproj"
         }
       ],
       "matrixDeps": [
@@ -5196,6 +5200,10 @@
           "pkg": "acpx",
           "importPath": "github.com/oagentkit/tools/acpx",
           "fromLegacy": "agentkit/acpx"
+        },
+        {
+          "pkg": "acpx/codexparse",
+          "importPath": "github.com/oagentkit/tools/acpx/codexparse"
         },
         {
           "pkg": "websearch",
