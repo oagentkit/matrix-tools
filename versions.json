@@ -5174,7 +5174,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.17.1",
+      "latest": "v0.18.0",
       "packages": [
         {
           "pkg": "acpx",
@@ -5984,6 +5984,32 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.60.0",
               "to": "v0.69.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.18.0",
+          "date": "2026-12-09",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.30.1",
+              "to": "v0.31.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.45.0"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.14.0",
+              "to": "v0.15.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.76.0"
             }
           ]
         }
