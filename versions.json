@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 4,
   "moduleCount": 14,
-  "packageCount": 80,
+  "packageCount": 81,
   "modules": [
     {
       "repo": "textx",
@@ -2331,6 +2331,10 @@
           "pkg": "lineage",
           "importPath": "github.com/oagentkit/skillkit/lineage",
           "fromLegacy": "agentkit/lineage"
+        },
+        {
+          "pkg": "disclose",
+          "importPath": "github.com/oagentkit/skillkit/disclose"
         }
       ],
       "matrixDeps": [
