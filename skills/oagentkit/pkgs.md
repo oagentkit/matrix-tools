@@ -118,6 +118,7 @@
 | `skill` | SKILL.md 渐进披露：元数据常驻、正文按需加载；多根技能库与版本判定 |
 | `pack` | 领域包（expert/pack 目录布局）的契约面 |
 | `lineage` | 装配血缘：expert → skill → MCP server 三类资产节点的依赖图 |
+| `disclose` | 技能披露：确定性挑出该给模型看的那几个技能——点名 > 描述相关 > 资源路径 三判据 + 预算裁剪显式标记（裁掉即标 Truncated，不静默截断） |
 
 ### toolgate（tier2）
 
