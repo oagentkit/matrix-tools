@@ -1038,7 +1038,7 @@
       "repo": "queue",
       "url": "https://github.com/oagentkit/queue",
       "tier": 2,
-      "latest": "v0.13.1",
+      "latest": "v0.13.2",
       "packages": [
         {
           "pkg": "worker",
@@ -1431,6 +1431,27 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.60.0",
               "to": "v0.69.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.13.2",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.45.0"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.14.0",
+              "to": "v0.15.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.76.0"
             }
           ]
         }
@@ -1920,7 +1941,7 @@
       "repo": "obs",
       "url": "https://github.com/oagentkit/obs",
       "tier": 2,
-      "latest": "v0.11.1",
+      "latest": "v0.11.2",
       "packages": [
         {
           "pkg": "audit",
@@ -2370,6 +2391,22 @@
               "to": "v0.76.0"
             }
           ]
+        },
+        {
+          "version": "v0.11.2",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.31.0",
+              "to": "v0.32.0"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.15.0",
+              "to": "v0.15.1"
+            }
+          ]
         }
       ]
     },
@@ -2377,7 +2414,7 @@
       "repo": "skillkit",
       "url": "https://github.com/oagentkit/skillkit",
       "tier": 2,
-      "latest": "v0.10.9",
+      "latest": "v0.10.10",
       "packages": [
         {
           "pkg": "skill",
@@ -2789,6 +2826,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.69.0",
               "to": "v0.76.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.10.10",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.31.0",
+              "to": "v0.32.0"
             }
           ]
         }
@@ -3235,7 +3283,7 @@
       "repo": "rag",
       "url": "https://github.com/oagentkit/rag",
       "tier": 2,
-      "latest": "v0.13.1",
+      "latest": "v0.13.2",
       "packages": [
         {
           "pkg": "knowledge/rag",
@@ -3789,6 +3837,32 @@
               "to": "v0.69.0"
             }
           ]
+        },
+        {
+          "version": "v0.13.2",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.14.0",
+              "to": "v0.14.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.45.0"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.14.0",
+              "to": "v0.15.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.76.0"
+            }
+          ]
         }
       ]
     },
@@ -3796,7 +3870,7 @@
       "repo": "llm",
       "url": "https://github.com/oagentkit/llm",
       "tier": 2,
-      "latest": "v0.27.1",
+      "latest": "v0.27.2",
       "packages": [
         {
           "pkg": "llm",
@@ -4531,6 +4605,32 @@
               "to": "v0.69.0"
             }
           ]
+        },
+        {
+          "version": "v0.27.2",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.14.0",
+              "to": "v0.14.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.45.0"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.14.0",
+              "to": "v0.15.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.76.0"
+            }
+          ]
         }
       ]
     },
@@ -4538,7 +4638,7 @@
       "repo": "toolgate",
       "url": "https://github.com/oagentkit/toolgate",
       "tier": 2,
-      "latest": "v0.17.6",
+      "latest": "v0.17.7",
       "packages": [
         {
           "pkg": "toolprior",
@@ -5229,6 +5329,27 @@
               "to": "v1.0.0-20201130134442-10cb98267c6c"
             }
           ]
+        },
+        {
+          "version": "v0.17.7",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.30.1",
+              "to": "v0.32.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.45.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.76.0"
+            }
+          ]
         }
       ]
     },
@@ -5236,7 +5357,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.19.0",
+      "latest": "v0.19.1",
       "packages": [
         {
           "pkg": "acpx",
@@ -6080,6 +6201,22 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.69.0",
               "to": "v0.76.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.19.1",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.31.0",
+              "to": "v0.32.0"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.15.0",
+              "to": "v0.15.1"
             }
           ]
         }
