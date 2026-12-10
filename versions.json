@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 4,
   "moduleCount": 14,
-  "packageCount": 83,
+  "packageCount": 85,
   "modules": [
     {
       "repo": "textx",
@@ -5274,6 +5274,10 @@
         {
           "pkg": "cmdpolicy",
           "importPath": "github.com/oagentkit/tools/cmdpolicy"
+        },
+        {
+          "pkg": "harness",
+          "importPath": "github.com/oagentkit/tools/harness"
         }
       ],
       "matrixDeps": [
@@ -6124,6 +6128,10 @@
         {
           "pkg": "roundguard",
           "importPath": "github.com/oagentkit/agent/roundguard"
+        },
+        {
+          "pkg": "msg",
+          "importPath": "github.com/oagentkit/agent/msg"
         }
       ],
       "matrixDeps": [
