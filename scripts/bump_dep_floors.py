@@ -48,6 +48,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import re
 import subprocess
 import sys
@@ -507,7 +508,19 @@ def push_with_fallback(repo_dir: Path, org: str, repo: str, branch: str,
 
 
 def go(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["go", *args], cwd=str(repo), capture_output=True, text=True)
+    """跑一条 go 命令。
+
+    ⚠️ **必须 `GOWORK=off`**（与 matrix_facts.py / verify_go_floor.py 同口径）：
+    宿主工作区根目录有 `go.work`（本机多仓工作区、CI 的 checkout 布局都可能带），
+    而那个 workspace 只 `use` 了别的仓 ⇒ `go build ./...` 报
+    `pattern ./...: directory prefix . does not contain modules listed in go.work`
+    ⇒ **每个仓都被判「build 失败」而跳过**（实测 2026-12-11：7/7 仓全红，落地 0 个，
+    而逐仓 build 其实是通过的）⇒ 地板永远抬不上、跟踪 issue 永远挂着。
+    模块自身 go.mod 说了算，不由外部 workspace 决定。
+    """
+    env = dict(os.environ)
+    env["GOWORK"] = "off"
+    return subprocess.run(["go", *args], cwd=str(repo), capture_output=True, text=True, env=env)
 
 
 # 站点生成物生成器（相对仓根）。生成器只依赖 node 内置模块 ⇒ 不需要 npm ci
@@ -1105,6 +1118,68 @@ writeFileSync('site/src/reference/packages.md', 'pkg=' + (m ? m[1] : 'none') + '
     return 0
 
 
+def selftest_gowork_off() -> int:
+    """自测：逐仓 go 命令必须带 `GOWORK=off`（否则在多仓工作区里逐仓 build 假失败）。
+
+    形态（假 go 探针，不依赖真 go）：把 PATH 前置一个假 `go` 脚本，它把自己看到的
+    `GOWORK` 环境变量写进文件 ⇒ 断言 `go()` 真的跑了**且**真的带上了 GOWORK=off。
+
+    为什么用探针而不是直接断言源码里有那行字：源码断言是**排版断言**
+    （改个写法就假红 / 假绿），而探针验的是**行为**——
+    「被测物存在且真被执行了」这一步也在同一处证掉
+    （探针文件没被写出 ⇒ 判失败，而不是默默跳过）。
+
+    **变异自证**：把 `go()` 里的 `GOWORK=off` 去掉 ⇒ 本自测必须转红。
+    """
+    import os
+    import shutil
+    import tempfile
+
+    fails: list[str] = []
+
+    def check(name: str, got, want) -> None:
+        if got != want:
+            fails.append(f"{name}: 期望 {want!r}，实得 {got!r}")
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        bindir = root / "bin"
+        bindir.mkdir(parents=True)
+        probe = bindir / "go"
+        probe.write_text(
+            "#!/bin/sh\n"
+            "printf '%s' \"${GOWORK-<unset>}\" > \"$PROBE_OUT\"\n"
+            "exit 0\n",
+            encoding="utf-8")
+        probe.chmod(0o755)
+        out_file = root / "gowork_seen.txt"
+
+        old_path = os.environ.get("PATH", "")
+        old_out = os.environ.get("PROBE_OUT")
+        os.environ["PATH"] = str(bindir) + os.pathsep + old_path
+        os.environ["PROBE_OUT"] = str(out_file)
+        try:
+            go(root, "build", "./...")
+        finally:
+            os.environ["PATH"] = old_path
+            if old_out is None:
+                os.environ.pop("PROBE_OUT", None)
+            else:
+                os.environ["PROBE_OUT"] = old_out
+
+        seen = out_file.read_text(encoding="utf-8") if out_file.exists() else "(探针没被执行)"
+        check("go() 真的被执行了（探针写出了文件）", out_file.exists(), True)
+        check("go() 注入 GOWORK=off", seen, "off")
+
+    if fails:
+        print("❌ GOWORK=off 自测失败：")
+        for f in fails:
+            print(f"   - {f}")
+        return 1
+    print("✅ GOWORK=off 自测通过（go() 被执行且带 GOWORK=off）")
+    return 0
+
+
 def selftest() -> int:
     fails: list[str] = []
 
@@ -1182,6 +1257,9 @@ def selftest() -> int:
     if rc != 0:
         return rc
     rc = selftest_site_regen()
+    if rc != 0:
+        return rc
+    rc = selftest_gowork_off()
     if rc != 0:
         return rc
     print("✅ bump_dep_floors 自测通过"
