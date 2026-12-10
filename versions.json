@@ -6085,7 +6085,7 @@
       "repo": "agent",
       "url": "https://github.com/oagentkit/agent",
       "tier": 3,
-      "latest": "v0.17.1",
+      "latest": "v0.18.0",
       "packages": [
         {
           "pkg": "iface",
@@ -6897,6 +6897,37 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.61.5",
               "to": "v0.69.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.18.0",
+          "date": "2026-12-10",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/llm",
+              "from": "v0.27.0",
+              "to": "v0.27.1"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.14.0",
+              "to": "v0.14.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.45.0"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.14.0",
+              "to": "v0.15.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.76.0"
             }
           ]
         }
