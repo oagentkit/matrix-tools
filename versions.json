@@ -6226,7 +6226,7 @@
       "repo": "agent",
       "url": "https://github.com/oagentkit/agent",
       "tier": 3,
-      "latest": "v0.18.0",
+      "latest": "v0.18.1",
       "packages": [
         {
           "pkg": "iface",
@@ -7073,6 +7073,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.69.0",
               "to": "v0.76.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.18.1",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/llm",
+              "from": "v0.27.1",
+              "to": "v0.27.2"
             }
           ]
         }
