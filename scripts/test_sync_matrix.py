@@ -18,6 +18,8 @@
   T1 floorBumps 的来源选择：给了本地根 ⇒ **现算**；没给 ⇒ **搬运**（退化路径仍在）
   T2 站点**每一份**副本的同步：内容不同 ⇒ 拷贝；已一致 ⇒ 不动；缺文件 ⇒ 报可疑；
      且「只有 docs/public 那份陈旧」时它也必须被同步（#338 的病根形状）
+  T4 站点 llms.txt / scenarios.md 两份**生成物副本**：由生成器重新生成（不是拷贝）；
+     已一致 ⇒ 不动；站点目录不在 ⇒ 报可疑
   T3 接线（AST 判定，不靠人读）：cmd_sync_matrix 调生成器时必须带 --floor-root，
      且必须调用站点副本同步
 """
@@ -178,6 +180,52 @@ def t2_site_copy() -> list[str]:
     return fails
 
 
+def t4_site_llms_docs() -> list[str]:
+    """T4：站点的 llms.txt / scenarios.md 两份**生成物副本**必须由生成器重新生成。
+
+    为什么单列一组（issue matrix-tools#338）：这两份与 modules.json 的副本**不同源**——
+    它们是 `gen_llms_txt.py` 的逐字节副本 ⇒ 只能**重新生成**，拷贝旧产物仍然是漂的。
+    2026-12-11 实测：同一轮手工同步漏了 llms.txt（仍写 85 包，源已 87 包）
+    ⇒ 矩阵主干 site-modules-copy 门禁判红。
+    """
+    fails: list[str] = []
+    real_mt = HERE.parent  # 真的 matrix-tools 仓（有生成器 + modules.json + versions.json）
+    with tempfile.TemporaryDirectory() as td:
+        site = Path(td) / "site"
+        (site / "docs" / "public").mkdir(parents=True)
+        (site / "docs" / "reference").mkdir(parents=True)
+        # 先放一份**陈旧**的副本（内容不对）
+        (site / "docs" / "public" / "llms.txt").write_text("stale\n", encoding="utf-8")
+        (site / "docs" / "reference" / "scenarios.md").write_text("stale\n", encoding="utf-8")
+
+        rep = Report(title="T4")
+        r = release.sync_site_llms_docs(real_mt, site, rep)
+        if r != "regenerated":
+            fails.append(f"T4① 陈旧副本没被重新生成：{r}")
+        llms = (site / "docs" / "public" / "llms.txt").read_text(encoding="utf-8")
+        if "stale" in llms or not llms.strip():
+            fails.append(f"T4① llms.txt 还是陈旧的：{llms[:80]!r}")
+        if "矩阵数据源" not in llms:
+            fails.append("T4① 生成的 llms.txt 不像 llms.txt（缺『矩阵数据源』行）")
+        page = (site / "docs" / "reference" / "scenarios.md").read_text(encoding="utf-8")
+        if "stale" in page or not page.strip():
+            fails.append(f"T4① scenarios.md 还是陈旧的：{page[:80]!r}")
+
+        rep2 = Report(title="T4")
+        r2 = release.sync_site_llms_docs(real_mt, site, rep2)
+        if r2 != "same":
+            fails.append(f"T4② 已一致却动了：{r2}")
+
+        # 站点目录不在 ⇒ 判不了（missing + 黄灯），不是「删掉副本」
+        rep3 = Report(title="T4")
+        r3 = release.sync_site_llms_docs(real_mt, Path(td) / "no-such-site", rep3)
+        if r3 != "missing":
+            fails.append(f"T4③ 站点目录不在却报成功：{r3}")
+        if not rep3.yellows:
+            fails.append("T4③ 站点目录不在没有报可疑（黄灯）")
+    return fails
+
+
 def _calls_in_func(func_name: str) -> list[ast.Call]:
     tree = ast.parse((HERE / "release.py").read_text(encoding="utf-8"))
     out: list[ast.Call] = []
@@ -220,7 +268,8 @@ def t3_wiring() -> list[str]:
 
 def main() -> int:
     fails: list[str] = []
-    for name, fn in (("T1", t1_source_selection), ("T2", t2_site_copy), ("T3", t3_wiring)):
+    for name, fn in (("T1", t1_source_selection), ("T2", t2_site_copy),
+                     ("T3", t3_wiring), ("T4", t4_site_llms_docs)):
         got = fn()
         if got:
             fails.extend(got)
@@ -232,7 +281,8 @@ def main() -> int:
     if fails:
         return 1
     print("✅ sync-matrix 自测通过"
-          "（floorBumps 现算/搬运两条路都对；站点副本同步三种情形都对；接线钉住）")
+          "（floorBumps 现算/搬运两条路都对；站点 modules.json 两份副本三种情形都对；"
+          "站点 llms.txt / scenarios.md 由生成器重生成；接线钉住）")
     return 0
 
 
