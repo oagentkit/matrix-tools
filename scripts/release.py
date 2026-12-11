@@ -510,6 +510,80 @@ def sync_site_modules(mt: Path, site: Path, rep: Report) -> str:
     return "same"
 
 
+# 站点侧的**生成物副本**清单（真相源 = 矩阵源 + 生成器，不是手抄，也不是拷贝）。
+# llms.txt 与 scenarios.md 是 gen_llms_txt.py 的**逐字节副本**
+# ⇒ 只能由生成器重新生成：拷一个「上次生成的旧版」仍然是漂的。
+# ⚠️ issue matrix-tools#338：2026-12-11 实测，同一轮手工同步漏了
+#    docs/public/modules.json 与 docs/public/llms.txt 两份 ⇒ 矩阵主干门禁红。
+SITE_GENERATED_DOCS = (
+    ("docs/public/llms.txt", "--out"),
+    ("docs/reference/scenarios.md", "--out-page"),
+)
+
+SITE_BASE_URL = "https://oagentkit.github.io"
+
+
+def sync_site_llms_docs(mt: Path, site: Path, rep: Report) -> str:
+    """用 gen_llms_txt.py 重新生成站点的 llms.txt 与 scenarios.md 两份副本。
+
+    为什么必须由工具做（以前是**纯手工动作**）：
+    这两份是生成器的**逐字节副本** ⇒ 手改会在下次生成时消失；
+    而「跑一下生成器、把产物拷到站点」这一步**没有任何机器约束** ⇒ 漏了没人报。
+    实测 2026-12-11：同一轮同步漏了 llms.txt（仍写 85 包，源已 87 包）
+    ⇒ 本仓主干 site-modules-copy 门禁判红。
+
+    纪律不变：**源先、副本后**——本函数只做本地写入，
+    源仓的 PR 先合、副本仓的 PR 后合（由操作者分两次提交）。
+
+    返回：regenerated / same / missing
+    """
+    gen = mt / "scripts" / "gen_llms_txt.py"
+    matrix_src = mt / "modules.json"
+    versions = mt / "versions.json"
+    if not gen.is_file() or not matrix_src.is_file():
+        rep.yellow("站点", f"找不到生成器 {gen} 或矩阵源 {matrix_src}")
+        return "missing"
+
+    targets: list[tuple[str, Path]] = []
+    for rel, _flag in SITE_GENERATED_DOCS:
+        dst = site / rel
+        if not dst.parent.is_dir():
+            rep.yellow("站点", f"找不到站点副本所在目录 {dst.parent}",
+                       "站点仓还没建，或目录结构变了")
+            return "missing"
+        targets.append((rel, dst))
+
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        out_llms = tmp / "llms.txt"
+        out_page = tmp / "scenarios.md"
+        p = run([sys.executable, str(gen),
+                 "--matrix", str(matrix_src),
+                 "--out", str(out_llms),
+                 "--out-page", str(out_page),
+                 "--site", SITE_BASE_URL,
+                 "--versions", str(versions)],
+                check=False)
+        if p.returncode != 0:
+            rep.yellow("站点", f"gen_llms_txt.py 失败：\n{p.stdout}\n{p.stderr}",
+                       "生成器没跑成功 ⇒ 判不了；站点副本保持原样（别手抄）")
+            return "missing"
+        produced = [out_llms, out_page]
+        changed = False
+        for (rel, dst), src_file in zip(targets, produced):
+            new_bytes = src_file.read_bytes()
+            if not dst.is_file() or dst.read_bytes() != new_bytes:
+                dst.write_bytes(new_bytes)
+                changed = True
+                rep.info("站点", f"已用生成器重新生成站点 {rel}",
+                         "两个仓一起提交（源先、副本后）")
+            else:
+                rep.info("站点", f"站点 {rel} 已与源生成一致")
+    return "regenerated" if changed else "same"
+
+
 def cmd_sync_matrix(args) -> int:
     """刷新矩阵源 versions.json → 拷到站点副本 → 给出提交指引。
 
@@ -617,6 +691,7 @@ def cmd_sync_matrix(args) -> int:
                    "站点路径不对，或站点仓还没建")
 
     sync_site_modules(mt, site, rep)
+    sync_site_llms_docs(mt, site, rep)
 
     return emit(rep)
 

@@ -355,6 +355,9 @@ python3 scripts/release.py --root <矩阵根> tag --repo agent --version v0.10.1
 #      docs/public/versions.json、docs/public/modules.json、data/modules.json。
 #    ⚠️ modules.json 在站点有**两份副本**（data/ 与 docs/public/）——
 #    只拷一份 ⇒ 本仓主干 site-modules-copy 门禁判红（issue matrix-tools#338）。
+#    另外两份是**生成物副本**（docs/public/llms.txt、docs/reference/scenarios.md）——
+#    它们不是拷来的，是用 gen_llms_txt.py **重新生成**的（拷旧产物仍然是漂的），
+#    同样由 sync-matrix 一并做掉（issue matrix-tools#338）。
 python3 scripts/release.py --root <矩阵根> sync-matrix
 
 # 4. 刷新 floorBumps（**每个仓发版后都要做**）
