@@ -15,7 +15,7 @@
       "repo": "textx",
       "url": "https://github.com/oagentkit/textx",
       "tier": 0,
-      "latest": "v0.14.1",
+      "latest": "v0.15.0",
       "packages": [
         {
           "pkg": "textutil",
@@ -287,6 +287,17 @@
               "to": "v0.69.0"
             }
           ]
+        },
+        {
+          "version": "v0.15.0",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.78.0"
+            }
+          ]
         }
       ]
     },
@@ -294,7 +305,7 @@
       "repo": "runtime",
       "url": "https://github.com/oagentkit/runtime",
       "tier": 0,
-      "latest": "v0.14.1",
+      "latest": "v0.14.2",
       "packages": [
         {
           "pkg": "pacer",
@@ -611,6 +622,22 @@
               "to": "v0.69.0"
             }
           ]
+        },
+        {
+          "version": "v0.14.2",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.47.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.78.0"
+            }
+          ]
         }
       ]
     },
@@ -618,7 +645,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.32.0",
+      "latest": "v0.33.0",
       "packages": [
         {
           "pkg": "fence",
@@ -1012,6 +1039,33 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.75.0",
               "to": "v0.76.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.32.1",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.45.0",
+              "to": "v0.46.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.76.0",
+              "to": "v0.78.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.33.0",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.46.0",
+              "to": "v0.47.0"
             }
           ]
         }
@@ -2846,7 +2900,7 @@
       "repo": "mcpkit",
       "url": "https://github.com/oagentkit/mcpkit",
       "tier": 2,
-      "latest": "v0.15.1",
+      "latest": "v0.16.0",
       "packages": [
         {
           "pkg": "mcp",
@@ -3274,6 +3328,22 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.60.0",
               "to": "v0.69.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.16.0",
+          "date": "2026-12-11",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.43.0",
+              "to": "v0.46.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.69.0",
+              "to": "v0.78.0"
             }
           ]
         }
@@ -3870,7 +3940,7 @@
       "repo": "llm",
       "url": "https://github.com/oagentkit/llm",
       "tier": 2,
-      "latest": "v0.27.2",
+      "latest": "v0.27.3",
       "packages": [
         {
           "pkg": "llm",
@@ -4631,6 +4701,27 @@
               "to": "v0.76.0"
             }
           ]
+        },
+        {
+          "version": "v0.27.3",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.14.1",
+              "to": "v0.15.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.45.0",
+              "to": "v0.47.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.76.0",
+              "to": "v0.78.0"
+            }
+          ]
         }
       ]
     },
@@ -5357,7 +5448,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.19.1",
+      "latest": "v0.20.0",
       "packages": [
         {
           "pkg": "acpx",
@@ -5412,6 +5503,13 @@
         }
       ],
       "breakingIndex": [
+        {
+          "version": "v0.20.0",
+          "date": "2026-12-12",
+          "title": "新增(cmdpolicy,bashguard)：空规则集 fail-fast（#236）+ 派发器解包改消费方（#241）",
+          "summary": "新增(cmdpolicy,bashguard)：空规则集 fail-fast（#236）+ 派发器解包改消费方（#241）",
+          "detail": "两件事，都在本仓。\n## cmdpolicy：空规则集 fail-fast（tools#236，BREAKING）\n- New 对空规则集**构造期报错**（错误用 oekit/pkg/errors，上下文说清「空规则集」\n  并指出逃逸口）。\n- 显式逃逸口 WithAllowNoRules()：确有「先建空策略后填充」场景的宿主显式声明，\n  空策略按**原语义**运转（零规则 ⇒ 一切命令 allow）。\n- 非空路径判定逐字不变。\n**BREAKING**：既有调用方若传空规则集，从「静默全 allow」变成「构造报错」。\n理由：零规则时判定面对一切命令放行、样例自检也空转通过 ⇒ 整包静默 no-op 且\n默认方向 fail-open；而规则集多来自 yaml/配置加载，上游解析抖动（键名拼错、\n空文件、解码进错字段）产出空清单时，配置就「不可见地变成了没配」。逃逸口是\n唯一的兼容路径。\n## bashguard：派发器解包改消费方（guardx#241）\n- bashguard/dispatch.go：实现迁出，UnwrapDispatch / MaxDispatchDepth 改为**薄\n  转发** guardx/permgate（词法面单源落在 tier 0 基础层）。\n- 修正失实声明：dispatch.go 与 bashguard.go 的包注释原称「解包语义单源化在这里\n  导出，段级消费方统一改用本函数」——那份声明与依赖方向矛盾（tools 反向依赖\n  guardx，guardx 不可能 import tools），且 guardx/permgate 侧实际自持了另一套\n  实现、覆盖面漂移（前缀派发链与「选项间夹裸 operand」只在 bashguard 侧有）。\n## 行为影响\n- cmdpolicy：见上（BREAKING）。\n- bashguard：**判定行为逐字不变**（实现迁出，迁移前后逐段对拍钉住）。\n- 依赖地板：guardx v0.32.0 → v0.33.0（单源随 guardx 新版本发布）。\n## 判据\n- bashguard/dispatch_test.go（新）：冻结的**历史 bashguard 实现**作对拍基准——\n  迁移前后解包结果逐段相同；另比对 permgate.UnwrapDispatch（两个消费方段面对\n  齐）；另钉 sudo bash -c 夹 operand 形态的判定对齐（permgate 的 deny 规则必须\n  命中，不得被整段前缀的 allow 压过）。\n- cmdpolicy/issue236_test.go（新）：空规则集报错（错误上下文含「空规则集」与\n  逃逸口名）/ 逃逸口按原语义放行 / 非空路径与带逃逸口逐字相同。\n- cmdpolicy/facts_test.go：零规则的用例改走显式逃逸口（本用例只关心解析失败\n  路径，规则集与其无关）。\n## 跨仓次序依赖（重要）\n本 PR 依赖 guardx 的**新版本 v0.33.0**（含 permgate.UnwrapDispatch）。该版本\n尚未发布 ⇒ 本 PR 的 CI 会因 missing go.sum entry（guardx v0.33.0）判红——这是\n**预期的次序依赖**，不是代码缺陷。\n处理顺序：\n1. 先合 oagentkit/guardx#247；\n2. 发 guardx 新版本（版本号须为 v0.33.0；若定别的版本号，本 PR 的 go.mod\n   require 需同步改）；\n3. 在本 PR 分支上跑 go mod tidy 补 go.sum（会顺带按 guardx 新版本的依赖地板\n   校准），再重跑 CI。\n## 验证\n- GOWORK=off go build ./... ✅\n- GOWORK=off go vet ./... ✅\n- GOWORK=off go test -race ./... ✅（9 个包全绿）\n- gofmt -l . ✅（无输出）\n- golangci-lint run ./... ✅（0 issues；本地 v2.14.0，与 CI 同版本）\nCloses #236\nRefs #241"
+        },
         {
           "version": "v0.9.1",
           "date": "2026-11-04",
@@ -6217,6 +6315,32 @@
               "dep": "github.com/oekit/logx",
               "from": "v0.15.0",
               "to": "v0.15.1"
+            }
+          ]
+        },
+        {
+          "version": "v0.20.0",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.32.0",
+              "to": "v0.33.0"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.14.1",
+              "to": "v0.15.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.45.0",
+              "to": "v0.47.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.76.0",
+              "to": "v0.78.0"
             }
           ]
         }
