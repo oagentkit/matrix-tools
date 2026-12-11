@@ -150,10 +150,42 @@ def gh_api_paginated(path: str, retries: int = 3,
     return None
 
 
+def _fetch_blob_text(org: str, repo: str, sha: str | None) -> str | None:
+    """按 blob sha 取文件正文（contents API 对超大文件不给内容时的兜底）。
+
+    取不到返回 None（**判不了**）。
+    """
+    if not sha:
+        return None
+    raw, _status = gh_api_status(f"repos/{org}/{repo}/git/blobs/{sha}")
+    if raw is None:
+        return None
+    try:
+        blob = json.loads(raw)
+        return base64.b64decode(blob.get("content") or "").decode("utf-8")
+    except (ValueError, KeyError, UnicodeDecodeError):
+        return None
+
+
 def fetch_file_status(org: str, repo: str, path: str, ref: str = "main") -> tuple[str | None, str]:
     """取仓里某文件的原文；→ (正文, 状态)，状态 ∈ {ok, not_found, error}。
 
     not_found = 该 ref 下确实没有这个文件；error = 判不了（取不到、解析失败）。
+
+    ⚠️ **超大文件（>1MB）走 blob 端点**（2026-12-12 实测修，issue matrix-tools#339）：
+    GitHub contents API 对 **>1MB** 的文件返回 `encoding: "none"` +
+    **空 content**（key 在、值为空串）⇒ 照原样 base64 解码，解出来是 **空串**。
+    ⇒ 旧实现把它当「**成功**取到一个空文件」⇒ **事实层把「判不了」说成「这个文件没有内容」**。
+
+    实测后果（`yi-nology/goagent-kernel` 的 CHANGELOG.md 已 1.08MB / 125 个版本段
+    / 25 处 BREAKING 标记）：
+
+    - 欠账基线门禁把 `goagent-kernel@v0.79.0` 误判成「危害仍在」⇒ **矩阵主干假红**；
+    - breakingIndex / 独立 oracle 门禁**读不到 kernel 的任何版本段与 BREAKING 标记**
+      ⇒ 矩阵对 kernel 的破坏性变更声明**判不出来却报绿**（这一面更危险）。
+
+    ⇒ 空 content 且 size>0 ⇒ 改走 git blob 端点（支持 100MB）真取正文；
+      blob 也取不到 ⇒ **判不了（error）**，绝不退化成「空文件 = 没有」。
     """
     raw, status = gh_api_status(f"repos/{org}/{repo}/contents/{path}?ref={ref}")
     if raw is None:
@@ -162,13 +194,20 @@ def fetch_file_status(org: str, repo: str, path: str, ref: str = "main") -> tupl
         payload = json.loads(raw)
     except ValueError:
         return None, "error"
-    if "content" not in payload:
-        # 超大文件走 download_url、或返回了别的结构 → 判不了
+    if not isinstance(payload, dict) or "content" not in payload:
+        # 返回了别的结构（目录列表等）→ 判不了
         return None, "error"
     try:
-        return base64.b64decode(payload["content"]).decode("utf-8"), "ok"
-    except (ValueError, KeyError):
+        text = base64.b64decode(payload["content"]).decode("utf-8")
+    except (ValueError, KeyError, UnicodeDecodeError):
         return None, "error"
+    if not text and payload.get("size"):
+        # 超大文件：contents API 给的是 encoding=none + 空 content ⇒ 真去 blob 端点取。
+        text = _fetch_blob_text(org, repo, payload.get("sha")) or ""
+        if not text:
+            # 取不到 ⇒ **判不了**，不是「空文件」
+            return None, "error"
+    return text, "ok"
 
 
 def fetch_file(org: str, repo: str, path: str, ref: str = "main") -> str | None:
@@ -702,6 +741,58 @@ def selftest() -> int:
           changelog_version_sections("## v1.0.0 — 2026-01-01\n"), {"v1.0.0"})
     check("空文本", changelog_version_sections(""), set())
     check("None 也不炸", changelog_version_sections(None), set())
+
+    # ---- 超大文件（>1MB）：contents API 的「空 content」必须判**判不了**，不是空文件
+    #
+    # 实测 2026-12-12（issue matrix-tools#339）：GitHub contents API 对 >1MB 的
+    # 文件返回 encoding="none" + content=""（**key 在、值为空**）⇒ 旧实现
+    # base64 解出空串就当「成功取到一个空文件」⇒ 事实层把「判不了」说成「没有」。
+    # ⇒ 后果：kernel 的 CHANGELOG（1.08MB）读成空 ⇒ 欠账基线门禁假红 +
+    #    breakingIndex/oracle 门禁读不到任何 BREAKING 标记却报绿。
+    saved_api2 = gh_api_status
+    try:
+        def fake_big(path, retries=3):
+            if path.startswith("repos/o/r/contents/"):
+                return json.dumps({"encoding": "none", "content": "",
+                                   "size": 1234567, "sha": "sha1"}), "ok"
+            if path.startswith("repos/o/r/git/blobs/"):
+                return json.dumps({"encoding": "base64", "content": base64.b64encode(
+                    b"## [v1.0.0] - 2026-01-01\n").decode()}), "ok"
+            return None, "error"
+
+        globals()["gh_api_status"] = fake_big
+        check("超大文件走 blob 端点取到正文",
+              fetch_file_status("o", "r", "CHANGELOG.md"),
+              ("## [v1.0.0] - 2026-01-01\n", "ok"))
+
+        def fake_big_blob_fail(path, retries=3):
+            if path.startswith("repos/o/r/contents/"):
+                return json.dumps({"encoding": "none", "content": "",
+                                   "size": 1234567, "sha": "sha1"}), "ok"
+            return None, "error"
+
+        globals()["gh_api_status"] = fake_big_blob_fail
+        check("超大文件取不到 ⇒ 判不了（不是空文件）",
+              fetch_file_status("o", "r", "CHANGELOG.md"), (None, "error"))
+
+        def fake_small(path, retries=3):
+            return json.dumps({"encoding": "base64",
+                               "content": base64.b64encode(b"hello").decode(),
+                               "size": 5}), "ok"
+
+        globals()["gh_api_status"] = fake_small
+        check("小文件照常取到", fetch_file_status("o", "r", "go.mod"), ("hello", "ok"))
+
+        def fake_empty_file(path, retries=3):
+            # 真·空文件（size=0）⇒ 就是空内容，不该判不了
+            return json.dumps({"encoding": "base64", "content": "",
+                               "size": 0}), "ok"
+
+        globals()["gh_api_status"] = fake_empty_file
+        check("真空文件（size=0）照常判 ok",
+              fetch_file_status("o", "r", "empty.md"), ("", "ok"))
+    finally:
+        globals()["gh_api_status"] = saved_api2
 
     # parse_closer_events：关闭来源的三种形态
     #   PullRequest（被 PR 关，含跨仓 PR）/ Commit（被 commit message 关）/ null（人工关）
