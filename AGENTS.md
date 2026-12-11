@@ -351,7 +351,10 @@ python3 scripts/release.py --root <矩阵根> tag --repo agent --version v0.10.1
 #    所以各仓克隆必须是**完整**的（不是浅克隆、tag 要齐）；
 #    取不到时工具会退化成「搬运既有值」，报告里会报**黄灯**——那意味着
 #    抬地板的登记可能少了几条，先把各仓 fetch --unshallow --tags 再重跑。
-#    它同时把站点两份副本都拷好：docs/public/versions.json 与 data/modules.json。
+#    它把站点的**每一份矩阵源副本**都拷好：
+#      docs/public/versions.json、docs/public/modules.json、data/modules.json。
+#    ⚠️ modules.json 在站点有**两份副本**（data/ 与 docs/public/）——
+#    只拷一份 ⇒ 本仓主干 site-modules-copy 门禁判红（issue matrix-tools#338）。
 python3 scripts/release.py --root <矩阵根> sync-matrix
 
 # 4. 刷新 floorBumps（**每个仓发版后都要做**）

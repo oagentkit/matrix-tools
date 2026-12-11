@@ -7,13 +7,17 @@
   ① 不传本地根 ⇒ 生成器算不出 floorBumps，只能「搬运既有值」
      ⇒ 门面每次抬地板，矩阵源都少一条「下游必须跑 go mod tidy」的登记；
   ② 不拷 `site/data/modules.json` ⇒ 站点副本同步是**纯手工动作**，漏了没人报。
+     ⚠️ 站点有**两份** modules.json 副本（data/ 与 docs/public/）⇒ 只拷一份
+     就是漏（issue matrix-tools#338：2026-12-11 实测漏了 docs/public 那份，
+     本仓主干 site-modules-copy 门禁判红）。
 
 这两条都不会让任何门禁变红（门禁要么自己重算事实、要么压根不查这个字段），
 所以「谁把它改回去」不会被发现 ⇒ 必须有一个自测把接线钉住。
 
 自测覆盖：
   T1 floorBumps 的来源选择：给了本地根 ⇒ **现算**；没给 ⇒ **搬运**（退化路径仍在）
-  T2 站点副本同步：内容不同 ⇒ 拷贝；已一致 ⇒ 不动；缺文件 ⇒ 报可疑
+  T2 站点**每一份**副本的同步：内容不同 ⇒ 拷贝；已一致 ⇒ 不动；缺文件 ⇒ 报可疑；
+     且「只有 docs/public 那份陈旧」时它也必须被同步（#338 的病根形状）
   T3 接线（AST 判定，不靠人读）：cmd_sync_matrix 调生成器时必须带 --floor-root，
      且必须调用站点副本同步
 """
@@ -123,7 +127,12 @@ def t1_source_selection() -> list[str]:
 
 
 def t2_site_copy() -> list[str]:
-    """T2：站点 data/modules.json 的同步：不同 ⇒ 拷；一致 ⇒ 不动；缺 ⇒ 可疑。"""
+    """T2：站点**每一份** modules.json 副本的同步：不同 ⇒ 拷；一致 ⇒ 不动；缺 ⇒ 可疑。
+
+    关键断言是 **docs/public/modules.json 那份也要拷**——
+    2026-12-11 实测的复发形态就是「只同步了 data/ 那份」
+    （issue matrix-tools#338 ⇒ 本仓主干 site-modules-copy 门禁判红）。
+    """
     fails: list[str] = []
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -131,14 +140,19 @@ def t2_site_copy() -> list[str]:
         site = root / "site"
         (mt / "scripts").mkdir(parents=True)
         (site / "data").mkdir(parents=True)
+        (site / "docs" / "public").mkdir(parents=True)
         (mt / "modules.json").write_text('{"a": 1}', encoding="utf-8")
         dst = site / "data" / "modules.json"
         dst.write_text('{"a": 0}', encoding="utf-8")
+        dst2 = site / "docs" / "public" / "modules.json"
+        dst2.write_text('{"a": 0}', encoding="utf-8")
 
         rep = Report(title="T2")
         r = release.sync_site_modules(mt, site, rep)
         if r != "copied" or dst.read_text(encoding="utf-8") != '{"a": 1}':
-            fails.append(f"T2① 内容不同却没拷：{r} {dst.read_text(encoding='utf-8')!r}")
+            fails.append(f"T2① 内容不同却没拷 data/：{r} {dst.read_text(encoding='utf-8')!r}")
+        if r != "copied" or dst2.read_text(encoding="utf-8") != '{"a": 1}':
+            fails.append(f"T2① 内容不同却没拷 docs/public/：{r} {dst2.read_text(encoding='utf-8')!r}")
 
         r = release.sync_site_modules(mt, site, rep)
         if r != "same":
@@ -151,6 +165,16 @@ def t2_site_copy() -> list[str]:
             fails.append(f"T2③ 缺副本却报成功：{r}")
         if not rep2.yellows:
             fails.append("T2③ 缺副本没有报可疑（黄灯）")
+
+        # T2④ 复发形态：只有 docs/public 那份陈旧（data/ 已一致）⇒ **它也必须被同步**。
+        # 这一格是 #338 的病根形状——「只同步了一份」的手工同步习惯长什么样，
+        # 就是这个断言在盯。反过来若工具退回到「只拷 data/ 那份」，本格必红。
+        dst.write_text('{"a": 1}', encoding="utf-8")
+        dst2.write_text('{"a": 0}', encoding="utf-8")
+        rep3 = Report(title="T2")
+        r = release.sync_site_modules(mt, site, rep3)
+        if r != "copied" or dst2.read_text(encoding="utf-8") != '{"a": 1}':
+            fails.append(f"T2④ 只陈旧的那份没被同步：{r} {dst2.read_text(encoding='utf-8')!r}")
     return fails
 
 

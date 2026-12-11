@@ -451,8 +451,16 @@ def _floor_bumps(doc: dict) -> dict:
     return out
 
 
+# 站点侧的 modules.json 副本清单（真相源 = 矩阵源 modules.json）。
+# ⚠️ **两份都要同步**：只同步 data/ 那份 ⇒ 对外发布的 docs/public/modules.json
+# 与矩阵源漂移 ⇒ 本仓主干的 site-modules-copy 门禁判红（issue matrix-tools#338）。
+# 2026-12-11 实测就是这个形态：手工同步漏了 docs/public 那份，
+# 而站点仓自己的 CI 不暴露（它只验「生成物 vs 站点自己的副本」）。
+SITE_MODULES_COPIES = ("data/modules.json", "docs/public/modules.json")
+
+
 def sync_site_modules(mt: Path, site: Path, rep: Report) -> str:
-    """把矩阵源 modules.json 拷到站点 data/modules.json。
+    """把矩阵源 modules.json 拷到站点的**每一份**副本。
 
     为什么必须由工具做（以前是**纯手工动作**）：
     站点 AGENTS.md 写明「本仓 data/modules.json 是该文件的副本……内容必须逐字段一致」，
@@ -460,27 +468,46 @@ def sync_site_modules(mt: Path, site: Path, rep: Report) -> str:
     但三处承诺一处机器校验都没有（2026-10-21 漏过一次：站点副本缺 llm/port，
     当时没有任何反馈会报出来）。⇒ 这一步交给发布工具，才不会「忘了也没人报」。
 
+    **为什么是「每一份」而不是一份**（issue matrix-tools#338）：
+    站点持有矩阵源 modules.json 的**两份**副本——
+    `data/modules.json`（生成器吃它）与 `docs/public/modules.json`
+    （对外发布的静态副本，https://oagentkit.github.io/modules.json）。
+    2026-12-11 实测：手工同步只改了 data/ 那份 ⇒ 另一份漏 ⇒
+    本仓主干 run #674 的 site-modules-copy job 判红，matrix-tools main 持续红。
+    ⇒ 工具层把两份一起拷，漏拷不再可能静默过闸。
+
     纪律不变：**源先、副本后**——本函数只做本地拷贝，
     源仓的 PR 先合、副本仓的 PR 后合（由操作者分两次提交）。
 
     返回：copied / same / missing
+      （任一副本被拷 ⇒ copied；全都一致 ⇒ same；源或任一副本缺失 ⇒ missing）
     """
     src = mt / "modules.json"
-    dst = site / "data" / "modules.json"
     if not src.is_file():
         rep.yellow("站点", f"找不到矩阵源 {src}")
         return "missing"
-    if not dst.is_file():
-        rep.yellow("站点", f"找不到站点副本 {dst}",
-                   "站点仓还没建，或 data/ 目录被删了")
+    src_bytes = src.read_bytes()
+    statuses: list[str] = []
+    for rel in SITE_MODULES_COPIES:
+        dst = site / rel
+        if not dst.is_file():
+            rep.yellow("站点", f"找不到站点副本 {dst}",
+                       "站点仓还没建，或该副本所在目录被删了")
+            statuses.append("missing")
+            continue
+        if dst.read_bytes() == src_bytes:
+            rep.info("站点", f"站点 {rel} 已与矩阵源一致")
+            statuses.append("same")
+            continue
+        dst.write_bytes(src_bytes)
+        rep.info("站点", f"已把矩阵源 modules.json 拷到站点 {rel}",
+                 "两个仓一起提交（源先、副本后）")
+        statuses.append("copied")
+    if "missing" in statuses:
         return "missing"
-    if dst.read_bytes() == src.read_bytes():
-        rep.info("站点", "站点 data/modules.json 已与矩阵源一致")
-        return "same"
-    dst.write_bytes(src.read_bytes())
-    rep.info("站点", "已把矩阵源 modules.json 拷到站点 data/modules.json",
-             "两个仓一起提交（源先、副本后）")
-    return "copied"
+    if "copied" in statuses:
+        return "copied"
+    return "same"
 
 
 def cmd_sync_matrix(args) -> int:
@@ -493,7 +520,9 @@ def cmd_sync_matrix(args) -> int:
     ① floorBumps 必须**现算**（它要读各仓相邻两个 tag 处的 go.mod 差异），
        以前这里不传本地根 ⇒ 生成器只能「搬运既有值」⇒ 门面每次抬地板，
        矩阵源都会少一条「下游必须跑 go mod tidy」的登记。
-    ② 站点 data/modules.json 必须跟着拷（以前是纯手工动作，漏了没人报）。
+    ② 站点的**每一份** modules.json 副本必须跟着拷
+       （data/modules.json 与 docs/public/modules.json；以前是纯手工动作，漏了没人报，
+       2026-12-11 实测漏了一份 ⇒ 本仓主干门禁判红，见 issue matrix-tools#338）。
     """
     root = Path(args.root).resolve()
     mt = root / "matrix-tools"
