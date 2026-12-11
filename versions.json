@@ -4638,7 +4638,7 @@
       "repo": "toolgate",
       "url": "https://github.com/oagentkit/toolgate",
       "tier": 2,
-      "latest": "v0.17.7",
+      "latest": "v0.18.0",
       "packages": [
         {
           "pkg": "toolprior",
