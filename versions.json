@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 4,
   "moduleCount": 14,
-  "packageCount": 85,
+  "packageCount": 87,
   "modules": [
     {
       "repo": "textx",
@@ -4745,6 +4745,14 @@
           "pkg": "policy",
           "importPath": "github.com/oagentkit/toolgate/policy",
           "fromLegacy": "agentkit/policy"
+        },
+        {
+          "pkg": "gatecheck",
+          "importPath": "github.com/oagentkit/toolgate/gatecheck"
+        },
+        {
+          "pkg": "preset",
+          "importPath": "github.com/oagentkit/toolgate/preset"
         }
       ],
       "matrixDeps": [
@@ -6350,7 +6358,7 @@
       "repo": "agent",
       "url": "https://github.com/oagentkit/agent",
       "tier": 3,
-      "latest": "v0.18.1",
+      "latest": "v0.18.2",
       "packages": [
         {
           "pkg": "iface",
@@ -7208,6 +7216,32 @@
               "dep": "github.com/oagentkit/llm",
               "from": "v0.27.1",
               "to": "v0.27.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.18.2",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/llm",
+              "from": "v0.27.2",
+              "to": "v0.27.3"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.14.1",
+              "to": "v0.15.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.45.0",
+              "to": "v0.47.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.76.0",
+              "to": "v0.78.0"
             }
           ]
         }
