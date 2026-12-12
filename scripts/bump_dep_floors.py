@@ -707,15 +707,51 @@ oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落�
         pr = subprocess.run(["gh", "pr", "create", "--repo", f"{org}/{repo}", "--base", "main",
                              "--head", branch, "--title", title, "--body-file", str(body_path)],
                             capture_output=True, text=True)
-        if pr.returncode != 0:
-            # 提交与分支已经推出去了，但 PR 没开 ⇒ 算**失败**。报「成功」会让调用方
+        existing = find_existing_pr(org, repo, branch)
+        ok, note = classify_pr_create(pr.returncode, pr.stdout, pr.stderr, existing)
+        if not ok:
+            # 提交与分支已经推出去了，但 PR **真的**没开 ⇒ 算失败。报「成功」会让调用方
             # 以为这轮做完了，而矩阵里多了一个没人看的分支（本轮实测踩过）。
-            return False, (f"已推到分支 {branch}，但**开 PR 失败** ⇒ "
-                           f"{(pr.stderr or pr.stdout).strip()[:160]}")
-        return True, pr.stdout.strip()
+            return False, note
+        return True, note
     finally:
         msg_path.unlink(missing_ok=True)
         body_path.unlink(missing_ok=True)
+
+
+def find_existing_pr(org: str, repo: str, branch: str) -> str | None:
+    """这个分支上**已经开着的 PR** 的 URL（没有 ⇒ None）。
+
+    为什么需要（2026-12-12 实测）：推分支走 API 通道时**顺带把 PR 开了** ⇒
+    随后的 `gh pr create` 必然撞「a pull request for branch X into main already
+    exists」⇒ 不查就判红 ⇒ 明明 PR 已落地却记「0/5 个仓成功」。
+    """
+    p = subprocess.run(["gh", "pr", "list", "--repo", f"{org}/{repo}", "--head", branch,
+                        "--state", "open", "--json", "url", "--jq", ".[0].url"],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        return None
+    return (p.stdout or "").strip() or None
+
+
+def classify_pr_create(rc: int, stdout: str, stderr: str, existing_pr: str | None) -> tuple[bool, str]:
+    """PR 创建结果的判定：**已有 PR ⇒ 成功**；真失败 ⇒ 失败。
+
+    为什么必须单独判定（2026-12-12 实测）：`--push-mode auto` 在 git push 失败时
+    回退 API 通道，而 API 通道**顺带把 PR 开了** ⇒ 随后的 `gh pr create` 必然撞
+    「already exists」⇒ 旧实现一律当失败 ⇒ 收尾打印「落地完成：0/5 个仓成功」
+    ⇒ **成功口径不可信**（调用方按计数判成败 ⇒ 假红：PR 都在、工具却报全败）。
+
+    三条判据：
+    ① `gh pr create` 退出码 0 ⇒ 成功；
+    ② 退出码非 0 但**该分支上确实有开着的 PR** ⇒ 也是成功（PR 已落地 ⇒ 报失败是误报）；
+    ③ 两者都不成立 ⇒ 真失败（分支推了但没人看 ⇒ 必须报出来，不能吞）。
+    """
+    if rc == 0:
+        return True, (stdout or "").strip()
+    if existing_pr:
+        return True, f"PR 已存在（推分支的 API 通道顺带开的）⇒ {existing_pr}"
+    return False, (f"已推到分支，但**开 PR 失败** ⇒ {(stderr or stdout or '').strip()[:160]}")
 
 
 
@@ -1186,6 +1222,18 @@ def selftest() -> int:
     def check(name: str, got, want) -> None:
         if got != want:
             fails.append(f"{name}: 期望 {want!r}，实得 {got!r}")
+
+    # PR 创建判定（2026-12-12 实测修复点）：已有 PR ⇒ 成功，别报「0/5 落地」
+    ok_exist, note_exist = classify_pr_create(
+        1, "", 'a pull request for branch "chore/deps-floor-20261212" into branch "main" already exists',
+        "https://github.com/oagentkit/queue/pull/170")
+    check("PR 已存在判成功", ok_exist, True)
+    check("PR 已存在给出 URL", "pull/170" in note_exist, True)
+    ok_fail, note_fail = classify_pr_create(1, "", "boom", None)
+    check("真失败判失败", ok_fail, False)
+    check("真失败带原因", "boom" in note_fail, True)
+    ok_created, _ = classify_pr_create(0, "https://github.com/oagentkit/queue/pull/171", "", None)
+    check("创建成功判成功", ok_created, True)
 
     # 版本比较：必须按数字比（字符串比较会把 v0.9.0 判成大于 v0.10.0）
     check("v0.9.0 < v0.10.0", version_lt("v0.9.0", "v0.10.0"), True)
