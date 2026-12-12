@@ -21,8 +21,8 @@ error-semantics.md 的机器面是「表 ↔ 代码双向判红」（apilifechec
 
 - 本地优先：`<root>/<repo>/<path>`（矩阵克隆根 / 本机检出）；
 - 回退 raw：`https://raw.githubusercontent.com/<org>/<repo>/main/<path>`，
-  org 默认 `oagentkit`，`goagent-kernel` / `goagent-runtime` 在 `yi-nology`
-  （与 matrix_paths「单仓可迁出默认 org」同款映射，只此两仓）。
+  org 默认 `oagentkit`，`goagent-kernel` / `goagent-runtime` 在 `yi-nology`、
+  `concurrency` 在 `oekit`（与 matrix_paths「单仓可迁出默认 org」同款映射，当前三仓）。
 
 用法:
     python3 scripts/verify_semantic_anchors.py --doc docs/exec-semantics.md --root .
@@ -42,10 +42,13 @@ from pathlib import Path
 #    真正走完 argparse → selftest 全入口，不触任何数据面（raw 回退不在该路径上）。
 SMOKE_ARGS = ["--selftest"]
 
-# 单仓迁出默认 org 的映射（matrix_paths 同款；当前只此两仓，新增时改这里）
+# 单仓迁出默认 org 的映射（matrix_paths 同款；当前三仓，新增时改这里）
+# `concurrency` 在 oekit：drain 子包自 goagent-kernel 整体上抛到 oekit/concurrency
+# （v0.47.0）⇒ 锚表的 drain 锚跟着搬家，否则「读不到 = 判不了 = 红」。
 ORG_OVERRIDES = {
     "goagent-kernel": "yi-nology",
     "goagent-runtime": "yi-nology",
+    "concurrency": "oekit",
 }
 DEFAULT_ORG = "oagentkit"
 RAW_BASE = "https://raw.githubusercontent.com"
