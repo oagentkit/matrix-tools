@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 4,
   "moduleCount": 14,
-  "packageCount": 87,
+  "packageCount": 89,
   "modules": [
     {
       "repo": "textx",
@@ -305,7 +305,7 @@
       "repo": "runtime",
       "url": "https://github.com/oagentkit/runtime",
       "tier": 0,
-      "latest": "v0.14.3",
+      "latest": "v0.15.0",
       "packages": [
         {
           "pkg": "pacer",
@@ -339,6 +339,10 @@
         {
           "pkg": "notifyx/hook",
           "importPath": "github.com/oagentkit/runtime/notifyx/hook"
+        },
+        {
+          "pkg": "delta",
+          "importPath": "github.com/oagentkit/runtime/delta"
         }
       ],
       "matrixDeps": [],
@@ -4877,7 +4881,7 @@
       "repo": "toolgate",
       "url": "https://github.com/oagentkit/toolgate",
       "tier": 2,
-      "latest": "v0.18.1",
+      "latest": "v0.19.0",
       "packages": [
         {
           "pkg": "toolprior",
@@ -4901,6 +4905,10 @@
         {
           "pkg": "preset",
           "importPath": "github.com/oagentkit/toolgate/preset"
+        },
+        {
+          "pkg": "tooldisclose",
+          "importPath": "github.com/oagentkit/toolgate/tooldisclose"
         }
       ],
       "matrixDeps": [
