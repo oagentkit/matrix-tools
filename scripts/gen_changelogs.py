@@ -403,6 +403,101 @@ def resolve_next_version(repo_dir: Path, repo: str, requested: str | None = None
     return detected, bool(detected)
 
 
+def _section_spans(text: str) -> list[tuple[str, int, int]]:
+    """文本里的版本段 → [(版本号, 起始行号, 结束行号))（行区间**含**标题行）。
+
+    结束行号 = 下一个版本段标题行号（末段到文末）。
+    """
+    lines = text.splitlines()
+    idxs = [i for i, ln in enumerate(lines)
+            if re.match(r"^## \[(v\d+\.\d+\.\d+)\]", ln)]
+    out: list[tuple[str, int, int]] = []
+    for n, i in enumerate(idxs):
+        j = idxs[n + 1] if n + 1 < len(idxs) else len(lines)
+        m = re.match(r"^## \[(v\d+\.\d+\.\d+)\]", lines[i])
+        out.append((m.group(1), i, j))
+    return out
+
+
+def _merge_section_body(expected_body: list[str], committed_body: list[str]) -> list[str]:
+    """把「生成器产出的段正文」与「提交版的段正文」合成一份。
+
+    规则（为什么这么合）：
+
+    - **生成器产出在前**：生成器产出的行**按原序**全保留 ⇒ 覆盖判据必然绿
+      （提交版必须覆盖生成器产出，且相对顺序不能乱）；
+    - **提交版多出来的行追加在段尾**：那些行是**手写补充**（生成器产不出来），
+      追加而不是丢弃 ⇒ 手写发布说明不会被自动重刷抹掉。
+
+    ⚠️ 为什么不用「按行 difflib 合并」：本仓版本段里，地板 bump 这类提交的正文
+    **模板高度相似**（同一张表、同一段「为什么」），行级 diff 会把它们互相错配
+    ⇒ 合出来的段里生成器的行**不再按原序** ⇒ 覆盖判据反而判红。
+    「生成器产出在前 + 手写行追加在尾」是唯一能同时满足
+    「顺序不乱」「手写不丢」的合成方式。
+    """
+    exp_norm = {_norm_line(l) for l in expected_body if l.strip()}
+    extras = [l for l in committed_body
+              if l.strip() and _norm_line(l) not in exp_norm]
+    return list(expected_body) + extras
+
+
+def refresh_pending_section(repo_dir: Path, repo: str) -> tuple[str, str]:
+    """把该仓的**待发版段**重刷到「含当前 HEAD」的状态。→ (状态, 说明)。
+
+    状态 ∈ {"refreshed", "noop", "error"}。
+
+    ## 为什么需要（issue matrix-tools#350）
+
+    「待发版段」是**预写**出来的（发版流程第一步），而预写之后落地的任何提交
+    ——尤其是依赖地板 bump（只改 go.mod/go.sum、正文很长）——都落在该段的区间内
+    ⇒ 生成器判据（各仓 CHANGELOG 未过期）当场多一处缺失 ⇒ 跨仓审计红。
+    实测**已复发两次**（obs#139 / obs#158），每次都让 oagentkit/.github 的
+    matrix-docs job 红、连带停摆整个矩阵的跨仓审计约 10 小时。
+
+    根因不是「地板 bump 写了不该写的 CHANGELOG 条目」——那条纪律是对的；
+    缺的是配套的「刷新待发版段」动作。本函数就是那个动作。
+
+    ## 两条边界
+
+    - **没有待发版段就不生成**：待发版段由发版的 `prewrite` 开段，
+      本函数不越权开段（凭空补出来的段会让发版流程的段范围算错）；
+    - **只改 CHANGELOG.md**：生成器按「实际改了哪些文件」剔除零信息量提交，
+      混进别的文件会让该判据失效。
+    """
+    out = Path(repo_dir) / "CHANGELOG.md"
+    if not out.exists():
+        return "noop", "无 CHANGELOG.md（本仓不产 CHANGELOG，不生成）"
+    pending = pending_version(repo_dir, repo)
+    if not pending:
+        return "noop", ("无待发版段（待发版段由发版的 prewrite 生成，"
+                        "不越权开段）")
+    committed = out.read_text(encoding="utf-8")
+    expected = render(repo_dir, repo, pending)
+    c_spans = {v: (s, e) for v, s, e in _section_spans(committed)}
+    e_spans = {v: (s, e) for v, s, e in _section_spans(expected)}
+    if pending not in c_spans or pending not in e_spans:
+        return "error", (f"待发版段定位失败（提交版段={sorted(c_spans)} / "
+                         f"生成器段={sorted(e_spans)} / 目标={pending}）⇒ 不动")
+    c_start, c_end = c_spans[pending]
+    e_start, e_end = e_spans[pending]
+    c_lines = committed.splitlines()
+    e_lines = expected.splitlines()
+    c_body = c_lines[c_start + 1:c_end]
+    e_body = e_lines[e_start + 1:e_end]
+    if c_body == e_body:
+        return "noop", f"待发版段 {pending} 已是最新（无缺失）"
+    merged = _merge_section_body(e_body, c_body)
+    new_lines = c_lines[:c_start + 1] + merged + c_lines[c_end:]
+    new_text = "\n".join(new_lines) + ("\n" if committed.endswith("\n") else "")
+    if new_text == committed:
+        return "noop", f"待发版段 {pending} 已是最新（无缺失）"
+    out.write_text(new_text, encoding="utf-8")
+    added = len(merged) - len(c_body)
+    kept = len(merged) - len(e_body)
+    return "refreshed", (f"已重刷待发版段 {pending}"
+                         f"（补 {added} 行；保留手写补充 {kept} 行）")
+
+
 def render(repo_dir: Path, repo: str, next_version: str | None = None) -> str:
     # 区间必须**升序**计算：tag 区间的定义是「上一个更旧的 tag .. 这个 tag」。
     # 若从最新 tag 倒着算，prev=None 会退化成「该 tag 的全部可达历史」，
@@ -831,6 +926,94 @@ def selftest() -> int:
         (repo2 / "CHANGELOG.md").write_text(saved_cl3)
         rc7, _ = run_check2([])
         check("两级覆盖: 恢复后 --check 通过", rc7, 0)
+
+        # ── #350：待发版段重刷（两种形态 + 手写补充不丢） ──────────────
+        #
+        # 背景：待发版段是**预写**出来的；预写之后落地的提交都落在该段区间内
+        # ⇒ 生成器判据（各仓 CHANGELOG 未过期）当场多一处缺失 ⇒ 跨仓审计红。
+        # 实测已复发两次（obs#139 / obs#158）。
+        #
+        # 判据是**端到端**：用真实的 `--check` 入口（不是直接调判定函数），
+        # 断言「bump 落地后 --check 由红转绿」——即这条自测对被测行为有牙齿：
+        # 把重刷退化成 no-op ⇒ 「由红转绿」这条断言立刻转红。
+        repo3 = tmp / "demo3"
+        repo3.mkdir()
+        _git(repo3, "init", "-q", "-b", "main")
+        _git(repo3, "config", "user.email", "t@example.com")
+        _git(repo3, "config", "user.name", "T")
+        (repo3 / "a.go").write_text("package a\n")
+        _git(repo3, "add", "-A")
+        _git(repo3, "commit", "-q", "-m", "feat(x): 第一个功能")
+        _git(repo3, "tag", "-a", "v0.1.0", "-m", "v0.1.0")
+
+        def run_check3() -> tuple[int, str]:
+            import io as _io4
+            import contextlib as _ctx4
+            sv = sys.argv
+            sys.argv = ["gen_changelogs.py", "--repo", "demo3",
+                        "--root", str(tmp), "--check"]
+            b = _io4.StringIO()
+            try:
+                with _ctx4.redirect_stdout(b):
+                    r = main()
+            finally:
+                sys.argv = sv
+            return r, b.getvalue()
+
+        # 形态①：bump 落在预写段**之前** ⇒ 无预写段 ⇒ 不越权开段（no-op）
+        (repo3 / "go.mod").write_text("module x\n\ngo 1.22\n")
+        _git(repo3, "add", "-A")
+        _git(repo3, "commit", "-q", "-m",
+             "chore(deps): 依赖地板追到最新——github.com/oekit/pkg v0.79.0")
+        st1, note1 = refresh_pending_section(repo3, "demo3")
+        check("重刷: 形态①（bump 在预写段之前）不动手", st1, "noop")
+        check("重刷: 形态① 不越权生成 CHANGELOG.md",
+              (repo3 / "CHANGELOG.md").exists(), False)
+
+        # 预写 v0.2.0 待发版段（发版流程第一步）
+        (repo3 / "CHANGELOG.md").write_text(render(repo3, "demo3", "v0.2.0"))
+        _git(repo3, "add", "-A")
+        _git(repo3, "commit", "-q", "-m", "docs(changelog): 预写 v0.2.0 段")
+
+        # 形态②：bump 落在预写段**之后** ⇒ --check 当场红（这就是复发形态）
+        (repo3 / "go.mod").write_text("module x\n\ngo 1.23\n")
+        _git(repo3, "add", "-A")
+        _git(repo3, "commit", "-q", "-m",
+             "chore(deps): 依赖地板追到最新——github.com/oekit/concurrency v0.49.0\n\n"
+             "正文甲：地板是跑步机。")
+        rc8, out8 = run_check3()
+        check("重刷: 形态②（bump 在预写段之后）--check 先红", rc8 != 0, True)
+        check("重刷: 形态② 红因指到缺的那条条目",
+              "依赖地板追到最新" in out8, True)
+
+        st2, note2 = refresh_pending_section(repo3, "demo3")
+        check("重刷: 形态② 有改动", st2, "refreshed")
+        cl3 = (repo3 / "CHANGELOG.md").read_text(encoding="utf-8")
+        check("重刷: 形态② 段内含 bump 条目",
+              "依赖地板追到最新" in cl3, True)
+        check("重刷: 形态② 段内含 bump 正文",
+              "正文甲：地板是跑步机。" in cl3, True)
+        rc9, _ = run_check3()
+        check("重刷: 形态② --check 由红转绿", rc9, 0)
+        # 重刷只能改 CHANGELOG.md（生成器按「实际改了哪些文件」剔除零信息量提交）
+        changed = _git(repo3, "status", "--porcelain").strip()
+        check("重刷: 只改 CHANGELOG.md",
+              changed in ("M CHANGELOG.md", "M  CHANGELOG.md"), True)
+
+        # 手写补充不能被重刷抹掉（提交版可以比生成器更丰富）
+        (repo3 / "CHANGELOG.md").write_text(
+            cl3 + "\n手写补充：这一版还有一段迁移说明。\n")
+        (repo3 / "go.mod").write_text("module x\n\ngo 1.24\n")
+        _git(repo3, "add", "-A")
+        _git(repo3, "commit", "-q", "-m",
+             "chore(deps): 依赖地板追到最新——github.com/oekit/logx v0.15.1")
+        st3, _ = refresh_pending_section(repo3, "demo3")
+        check("重刷: 有新提交时有改动", st3, "refreshed")
+        cl4 = (repo3 / "CHANGELOG.md").read_text(encoding="utf-8")
+        check("重刷: 手写补充被保留",
+              "手写补充：这一版还有一段迁移说明。" in cl4, True)
+        rc10, _ = run_check3()
+        check("重刷: 保留手写补充后 --check 仍绿", rc10, 0)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -1060,6 +1243,9 @@ def main() -> int:
                     help="自测：验证「预写→提交→打 tag」流程端到端自洽")
     ap.add_argument("--next-version", metavar="vX.Y.Z",
                     help="把「上一个 tag 之后的提交」预写成该版本的待发版段（打 tag 前用）")
+    ap.add_argument("--refresh-pending", action="store_true",
+                    help="重刷该仓的**待发版段**——把已落地的提交纳入该段"
+                         "（有预写段才刷；无预写段不动；手写补充保留）")
     args = ap.parse_args()
 
     if args.selftest:
@@ -1072,6 +1258,14 @@ def main() -> int:
     if not (repo_dir / ".git").exists():
         print(f"❌ 不是 git 仓: {repo_dir}")
         return 1
+
+    # ── 重刷待发版段（issue matrix-tools#350）─────────────────────────
+    # 「有预写段就刷、无预写段就不开段」——待发版段的**开段权**属于发版的 prewrite。
+    if args.refresh_pending:
+        state, note = refresh_pending_section(repo_dir, args.repo)
+        mark = {"refreshed": "✅", "noop": "ℹ️ ", "error": "❌"}.get(state, "ℹ️ ")
+        print(f"{mark} {args.repo}: {note}")
+        return 0 if state != "error" else 1
 
     # ⚠️ 没有 tag 就要**报错**，不能静默生成空文件。
     # 实测：`git clone --depth 1` 出来的浅克隆有 0 个 tag，生成器会输出一个
