@@ -177,7 +177,7 @@ cause），不是在思想层复制一个墙钟错误。**记此结论替代 ADR
 | Run | goagent-runtime | runtime/session_test.go | TestSessionRunEndToEnd |
 | Run | goagent-kernel | contract/contract_test.go | TestIsTerminalStatus |
 | Turn | goagent-kernel | watchdog/turn_test.go | TestTurnBracketCleanPairing |
-| Turn | goagent-kernel | drain/session_test.go | TestDrainSessionWaitsForConvergence |
+| Turn | concurrency | drain/session_test.go | TestDrainSessionWaitsForConvergence |
 | Step | goagent-kernel | statemachine/step_test.go | TestLegalTransitions |
 | Step | goagent-kernel | statemachine/step_test.go | TestIllegalTransitions |
 | Step | goagent-kernel | contract/contract_test.go | TestMinimalHostSatisfiesContract |

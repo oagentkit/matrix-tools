@@ -1563,7 +1563,7 @@
       "repo": "promptx",
       "url": "https://github.com/oagentkit/promptx",
       "tier": 1,
-      "latest": "v0.12.0",
+      "latest": "v0.12.1",
       "packages": [
         {
           "pkg": "sysprompt",
@@ -2034,6 +2034,32 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.69.0",
               "to": "v0.76.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.12.1",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.32.0",
+              "to": "v0.33.1"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.14.1",
+              "to": "v0.16.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.45.0",
+              "to": "v0.49.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.76.0",
+              "to": "v0.79.0"
             }
           ]
         }
@@ -4835,7 +4861,7 @@
       "repo": "toolgate",
       "url": "https://github.com/oagentkit/toolgate",
       "tier": 2,
-      "latest": "v0.18.0",
+      "latest": "v0.18.1",
       "packages": [
         {
           "pkg": "toolprior",
@@ -5555,6 +5581,32 @@
               "to": "v0.76.0"
             }
           ]
+        },
+        {
+          "version": "v0.18.1",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.32.0",
+              "to": "v0.33.1"
+            },
+            {
+              "dep": "github.com/oagentkit/mcpkit",
+              "from": "v0.15.1",
+              "to": "v0.16.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.45.0",
+              "to": "v0.49.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.76.0",
+              "to": "v0.79.0"
+            }
+          ]
         }
       ]
     },
@@ -5562,7 +5614,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.20.0",
+      "latest": "v0.20.1",
       "packages": [
         {
           "pkg": "acpx",
@@ -6457,6 +6509,32 @@
               "to": "v0.78.0"
             }
           ]
+        },
+        {
+          "version": "v0.20.1",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.33.0",
+              "to": "v0.33.1"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.15.0",
+              "to": "v0.16.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.47.0",
+              "to": "v0.49.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.78.0",
+              "to": "v0.79.0"
+            }
+          ]
         }
       ]
     },
@@ -6464,7 +6542,7 @@
       "repo": "agent",
       "url": "https://github.com/oagentkit/agent",
       "tier": 3,
-      "latest": "v0.18.2",
+      "latest": "v0.18.3",
       "packages": [
         {
           "pkg": "iface",
@@ -7348,6 +7426,32 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.76.0",
               "to": "v0.78.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.18.3",
+          "date": "2026-12-12",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/llm",
+              "from": "v0.27.3",
+              "to": "v0.27.4"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.15.0",
+              "to": "v0.16.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.47.0",
+              "to": "v0.49.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.78.0",
+              "to": "v0.79.0"
             }
           ]
         }
