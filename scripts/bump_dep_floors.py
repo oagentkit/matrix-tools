@@ -62,6 +62,11 @@ sys.path.insert(0, str(HERE))
 
 import matrix_facts  # noqa: E402  事实层：go.mod 解析
 import repo_meta  # noqa: E402  事实层：远端 tag / 版本排序
+# 生成器（**不是**门禁）：待发版段重刷用生成器自己的口径，不另写一份。
+# ⚠️ 本仓的硬规则是「守卫之间不互相 import 判定函数」——那是**判定**函数的
+# 共同盲区问题；这里 import 的是**生成器**（它产内容、不下判定），
+# 与 release.py import gen_changelogs 是同一形态。
+import gen_changelogs  # noqa: E402
 
 # 第一方模块前缀（**本文件自己的实现**，不 import 门禁的判定函数）。
 #
@@ -557,6 +562,70 @@ def regen_site_artifacts(repo_dir: Path) -> tuple[bool, str]:
     return True, "站点生成物已重生成：" + "、".join(done)
 
 
+def verify_changelog_fresh(repo_dir: Path, repo: str) -> tuple[bool, str]:
+    """跑一遍生成器侧的 `--check`（真实门禁口径）→ (绿?, 说明)。
+
+    ⚠️ 「判不了」不等于「红」：本地克隆没有版本 tag 时生成器**拒绝判**
+    （浅克隆没有 tag ⇒ 0 个版本段 ⇒ 比对必然假红）⇒ 那种情形报「判不了」
+    并放行，但**如实标注**——判不了 ≠ 通过。
+    """
+    script = Path(__file__).resolve().parent / "gen_changelogs.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), "--root", str(repo_dir.parent),
+         "--repo", repo, "--check"], capture_output=True, text=True)
+    out = ((proc.stdout or "") + (proc.stderr or "")).strip()
+    if proc.returncode == 0:
+        return True, "生成器判据绿"
+    if "找不到任何版本 tag" in out:
+        return True, "判不了（本地无版本 tag ⇒ 跳过自检；判不了 ≠ 通过）"
+    return False, out[-400:]
+
+
+def refresh_pending_changelog(repo_dir: Path, repo: str) -> tuple[bool, str]:
+    """地板 bump 落地后，把该仓的**待发版段**重刷到含本次提交的状态。
+
+    ## 为什么必须有这一步（issue matrix-tools#350）
+
+    待发版段是**预写**出来的（发版流程第一步），而预写之后落地的提交都落在
+    该段的区间内 ⇒ 生成器判据（各仓 CHANGELOG 未过期）当场多一处缺失
+    ⇒ 跨仓审计红。实测**已复发两次**（obs#139 / obs#158），每次都让
+    oagentkit/.github 的 matrix-docs job 红、连带停摆整个矩阵的跨仓审计约 10 小时。
+
+    ⇒ 修法：同一 PR 内重刷待发版段（生成物，**单独**成一个只改 CHANGELOG.md 的提交）。
+
+    自检：重刷后跑一遍生成器侧的 `--check`（真实门禁口径）⇒ 仍红就判失败，
+    **不推一个注定让跨仓审计红的 PR**（本工具一贯纪律：不推带病的 PR）。
+    """
+    state, note = gen_changelogs.refresh_pending_section(repo_dir, repo)
+    if state == "noop":
+        return True, note                      # 「没得刷」不是失败
+    if state == "error":
+        return False, f"待发版段重刷失败：{note}"
+    msg_path = repo_dir / ".git" / "CHANGELOG_MSG"
+    msg_path.write_text(
+        "docs(changelog): 重刷待发版段——纳入本次地板 bump\n\n"
+        "由 bump_dep_floors.py 自动重刷（matrix-tools#350）。\n"
+        "本提交**只**改 CHANGELOG.md——生成器按「实际改了哪些文件」剔除零信息量\n"
+        "提交，混入别的文件会让该判据失效。\n",
+        encoding="utf-8")
+    try:
+        git(repo_dir, "add", "CHANGELOG.md")
+        staged = git(repo_dir, "diff", "--cached", "--name-only")
+        if staged.strip() != "CHANGELOG.md":
+            git(repo_dir, "reset", "--quiet")
+            # 还原文件（不留脏工作树给下一轮）：重刷失败 ⇒ 这个仓本轮不做。
+            subprocess.run(["git", "-C", str(repo_dir), "checkout", "--",
+                            "CHANGELOG.md"], capture_output=True, text=True)
+            return False, "暂存区不只 CHANGELOG.md（已撤销暂存）⇒ 待发版段重刷失败"
+        git(repo_dir, "commit", "-q", "-F", str(msg_path))
+    finally:
+        msg_path.unlink(missing_ok=True)
+    ok, chk = verify_changelog_fresh(repo_dir, repo)
+    if not ok:
+        return False, (f"重刷后生成器判据仍红 ⇒ 不推一个注定让跨仓审计红的 PR：{chk}")
+    return True, note
+
+
 def apply_repo(repo_dir: Path, repo: str, floors: list[tuple[str, str, str]],
                org: str, stamp: str, open_pr: bool, push: bool = True,
                push_mode: str = "auto") -> tuple[bool, str]:
@@ -660,7 +729,7 @@ oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落�
 本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
 与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
 
-只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG 条目（版本段由下次发版的 `prewrite` 生成）。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。
 {site_note}
 {ci_note}"""
     body = f"""## 依赖地板抬升
@@ -679,7 +748,12 @@ oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落�
 
 提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）与 `go mod tidy -diff`（无漂移）⇒ **零行为差异**。
 
-只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG 条目（版本段由下次发版的 `prewrite` 生成）。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成）。
+
+## 待发版段
+
+<<CHANGELOG_NOTE>>
+
 {site_note}
 {ci_note}
 """
@@ -689,11 +763,20 @@ oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落�
     msg_path = repo_dir / ".git" / "DEPS_FLOOR_MSG"
     msg_path.write_text(msg, encoding="utf-8")
     body_path = repo_dir / ".git" / "DEPS_FLOOR_BODY"
-    body_path.write_text(body, encoding="utf-8")
     title = f"chore(deps): 依赖地板追到最新——{floors[0][0]} {floors[0][2]}"
     try:
         git(repo_dir, "add", "-A")
         git(repo_dir, "commit", "-q", "-F", str(msg_path))
+        # ── 待发版段重刷（issue matrix-tools#350）──────────────────────
+        # 地板 bump 落在**预写段之后**时，本次提交落在待发版段的区间内
+        # ⇒ 生成器判据（各仓 CHANGELOG 未过期）当场多一处缺失 ⇒ 跨仓审计红
+        # （实测已复发两次：obs#139 / obs#158）。
+        # ⇒ 同 PR 内重刷该仓的待发版段（生成物，单独成一个只改 CHANGELOG.md 的提交）。
+        ok_cl, cl_note = refresh_pending_changelog(repo_dir, repo)
+        if not ok_cl:
+            return False, f"{cl_note} ⇒ 跳过（不推一个会让跨仓审计红的 PR）"
+        body_path.write_text(body.replace("<<CHANGELOG_NOTE>>", cl_note),
+                             encoding="utf-8")
         if push:
             base_sha = git(repo_dir, "rev-parse", "origin/main")
             ok, note = push_with_fallback(repo_dir, org, repo, branch, base_sha, push_mode)
@@ -879,6 +962,87 @@ def selftest_push_modes() -> int:
 # ⚠️ 这组参数必须**无副作用**：--root 指向临时目录 ⇒ 读不到矩阵清单 ⇒ 直接退出，
 #    **不克隆、不联网、不写文件**。
 SMOKE_ARGS = ["--root", "@tmpdir"]
+
+
+def selftest_changelog_refresh() -> int:
+    """自测：地板 bump 落地后，**待发版段**必须被同 PR 重刷（issue matrix-tools#350）。
+
+    判据是**端到端**：在临时仓里造出「预写段已存在 + bump 落在预写段之后」的
+    形态（这正是线上复发形态），跑一遍 refresh_pending_changelog，断言：
+
+      ① 重刷前生成器判据**红**（形态复现——不复现就没有判据）；
+      ② 重刷后生成器判据**绿**（真实门禁口径：直接跑 gen_changelogs.py --check）；
+      ③ 待发版段含本次 bump 的条目；
+      ④ 重刷提交**只**改 CHANGELOG.md（生成器按「实际改了哪些文件」剔除
+         零信息量提交，混进别的文件会让该判据失效）。
+
+    **变异自证**：把重刷退化成 no-op ⇒ ② ③ ④ 全部转红。
+    """
+    import shutil
+    import tempfile
+
+    fails: list[str] = []
+
+    def check(name: str, got, want) -> None:
+        if got != want:
+            fails.append("%s: got=%r want=%r" % (name, got, want))
+
+    script = Path(__file__).resolve().parent / "gen_changelogs.py"
+    tmp = Path(tempfile.mkdtemp(prefix="bump-cl-refresh-"))
+    try:
+        repo = tmp / "demo"
+        repo.mkdir()
+        subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+        subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@example.com"], check=True)
+        subprocess.run(["git", "-C", str(repo), "config", "user.name", "T"], check=True)
+        (repo / "a.go").write_text("package a\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m",
+                        "feat(x): 第一个功能"], check=True)
+        subprocess.run(["git", "-C", str(repo), "tag", "-a", "v0.1.0", "-m", "v0.1.0"], check=True)
+        # 预写 v0.2.0 待发版段（发版流程第一步）
+        (repo / "CHANGELOG.md").write_text(
+            gen_changelogs.render(repo, "demo", "v0.2.0"), encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m",
+                        "docs(changelog): 预写 v0.2.0 段"], check=True)
+        # 地板 bump 落在预写段**之后** ⇒ 生成器判据当场红
+        (repo / "go.mod").write_text("module x\n\ngo 1.22\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m",
+                        "chore(deps): 依赖地板追到最新——github.com/oekit/pkg v0.79.0"],
+                       check=True)
+
+        def run_check() -> subprocess.CompletedProcess:
+            return subprocess.run(
+                [sys.executable, str(script), "--root", str(tmp),
+                 "--repo", "demo", "--check"], capture_output=True, text=True)
+
+        before = run_check()
+        check("重刷前生成器判据红（复发形态复现）", before.returncode != 0, True)
+
+        ok, note = refresh_pending_changelog(repo, "demo")
+        check("重刷: 返回成功", ok, True)
+        cl = (repo / "CHANGELOG.md").read_text(encoding="utf-8")
+        check("重刷: 待发版段含 bump 条目", "依赖地板追到最新" in cl, True)
+        files = subprocess.run(
+            ["git", "-C", str(repo), "show", "--pretty=", "--name-only", "HEAD"],
+            capture_output=True, text=True).stdout.strip()
+        check("重刷提交只改 CHANGELOG.md", files, "CHANGELOG.md")
+        after = run_check()
+        check("重刷后生成器判据绿", after.returncode, 0)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if fails:
+        print("❌ bump_dep_floors 待发版段重刷自测失败：")
+        for f in fails:
+            print(f"   - {f}")
+        return 1
+    print("✅ 待发版段重刷自测通过（复发形态复现 → 重刷 → 门禁由红转绿）")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="第一方依赖地板施作器（默认只报告）")
     ap.add_argument("--root", required=True, help="矩阵根目录（各仓克隆的父目录）")
@@ -1310,8 +1474,12 @@ def selftest() -> int:
     rc = selftest_gowork_off()
     if rc != 0:
         return rc
+    rc = selftest_changelog_refresh()
+    if rc != 0:
+        return rc
     print("✅ bump_dep_floors 自测通过"
-          "（版本按数字比 / 第一方筛选 / 落后判定 / go.mod 两种 require 形态 / CLI 入口不崩）")
+          "（版本按数字比 / 第一方筛选 / 落后判定 / go.mod 两种 require 形态 / CLI 入口不崩"
+          " / 地板 bump 后待发版段重刷）")
     return 0
 
 
