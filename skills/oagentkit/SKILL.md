@@ -36,8 +36,8 @@ description: >-
 
 | 我要做什么 | 用什么 | import 拖累面 | 组合提示 | 红线 |
 |---|---|---|---|---|
-| 模型客户端 / 降级链 / 预算 | `llm`（llm/llm/wrap） | eino、go-openai、openai、otel | 多后端 port 抽象 + 降级链 wrap；成本与预算面在根包 | 降级链每一跳必须记录原因（成本/限流/超时/内容策略），不得静默换模型；预算判定必须在调用前——事后扣减等于没有预算（llm AGENTS） |
-| 阶段路由 / 调用观测 | `llm`（llm/decision、obsx） | eino、go-openai、openai、otel | decision 按阶段选模型；obsx 调用观测（v0.12.0 自 obs/obsx 迁入） | — |
+| 模型客户端 / 降级链 / 预算 | `llm`（llm 根包/llm/port/llm/wrap） | eino、go-openai、openai、otel | 多后端 port 抽象 + 降级链 wrap；成本与预算面在根包 | 降级链每一跳必须记录原因（成本/限流/超时/内容策略），不得静默换模型；预算判定必须在调用前——事后扣减等于没有预算（llm AGENTS） |
+| 阶段路由 / 调用观测 | `llm`（llm/decision、obsx） | eino、go-openai、openai、otel | decision 按阶段选模型；obsx 调用观测（v0.12.0 自 obs/obsx 迁入；Langfuse 只读客户端自 obs/langfuse 迁入，读写同域） | — |
 | 模型调用的测试替身 | `llm`（llm/llmtest） | eino、go-openai、openai、otel | 单测不打真端点；契约与真实现同源 | — |
 
 ### 工具体系
@@ -45,7 +45,7 @@ description: >-
 | 我要做什么 | 用什么 | import 拖累面 | 组合提示 | 红线 |
 |---|---|---|---|---|
 | MCP 工具接入（客户端/工具池/建连单飞） | `mcpkit`（mcp） | eino、jsonschema、mcp-go | mcp-go 重依赖隔离在此仓 | mcpkit 的**信封包装是特性不是缺陷**——工具结果带元数据信封，别在调用方剥掉（跨仓集成契约） |
-| 工具优先级 / 并发调度 / 审计门 | `toolgate`（toolprior/toolsched/policy） | eino、yaml.v3 | policy 是不可绕过调用链的裁定者；yaml 配置热更 | — |
+| 工具优先级 / 并发调度 / 审计门 / 审批×沙箱联合判据 | `toolgate`（toolprior/toolsched/policy/gatecheck/preset） | eino、yaml.v3 | policy 审计门三值裁决（红线任何模式不可绕过；yaml 覆盖按宿主给的显式路径**加载期**读，**没有热更**）；gatecheck 审批层×沙箱层联合判据，判据与执行焊死；preset 具名权限预设（加载期自检）；toolsched **不做语义去重**（语义重复调用由宿主在装配前合并） | — |
 | 工具调用统一契约（框架无关） | `guardx`（invoke/toolfail） | — | invoke 不携带 eino/policy 类型（可在任何层用）；toolfail 失败分类 | 不可分类即不可重试；重发安全与重试价值是两个正交维度（toolfail 契约） |
 | CLI 编码 agent 调用 / 公开检索 / git 沙箱 / SAST | `tools`（acpx/websearch/workcopy/sast/bashguard/bgjob） | eino、sh | acpx 统一调用 CLI agent；bashguard Shell 静态裁决；bgjob 后台任务 | — |
 
@@ -72,8 +72,8 @@ description: >-
 
 | 我要做什么 | 用什么 | import 拖累面 | 组合提示 | 红线 |
 |---|---|---|---|---|
-| Langfuse 观测 / 审计留痕 | `obs`（langfuse/audit） | eino、go-openai、openai、otel | 模型调用观测走 llm/obsx（已迁入 llm），obs 仓是客户端与审计 | — |
-| 文本/差异/代码索引/会话压缩/报告指纹 | `textx`（textutil/diffx/codeintel/compact/conversation/reportutil） | — | tier0 纯函数零依赖；compact 三轨 auto-compact 阈值不得写死在实现（有边界测试契约） | — |
+| 审计留痕 / trace 层级投影 | `obs`（audit/traceproj） | — | 敏感操作的结构化审计留痕在 audit；agent 事件流的层级投影读模型在 traceproj（纯读模型、不落库，词表由宿主注入） | — |
+| 文本/差异/代码索引/会话压缩/报告指纹 | `textx`（textutil/diffx/codeintel/compact/conversation/reportutil） | — | tier0 纯函数零依赖；compact 双轨 auto-compact 阈值不得写死在实现（有边界测试契约） | — |
 
 ## 红线速览（出处标注；per-repo 全量在该仓 AGENTS.md）
 

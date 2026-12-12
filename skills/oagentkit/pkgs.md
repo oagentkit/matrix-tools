@@ -39,13 +39,13 @@
 | `textutil` | 按行边界把文本切成 ≤target(rune) 的增量片，凑片不跨行 |
 | `diffx` | unified diff 解析纯函数 |
 | `codeintel` | 轻量代码符号索引 |
-| `compact` | 会话压缩策略面：auto-compact 判定（阈值/熔断/token 三轨）+ 压缩/恢复 |
+| `compact` | 会话压缩策略面：auto-compact 判定（阈值/熔断/token 双轨）+ 压缩/恢复 |
 | `conversation` | 多轮会话历史原语：滚动窗口切分、历史渲染 |
 | `reportutil` | 评审/评测报告后处理：severity 归并、sampling、stats、Fingerprint 精确指纹 |
 | `gotyped` | go/types 精确调用边抽取——嵌套模块隔离 go/packages 重依赖（x/tools 等），根模块 tier 0 地板零抬升；产出 caller→callee 结构化边，替换词法面同名假边 |
-| `budget` | — |
-| `spill` | — |
-| `offload` | — |
+| `budget` | 上下文窗口输入侧预算：分段计量 + `MaxInput` 窗口钳位 + 压实计划骨架（摘要生成与原文落盘留宿主接口） |
+| `spill` | 溢出存档平面单源：截断落盘 / 分页取回 / 控制台取回面共用同一套文件名净化、会话隔离与分页语义（写侧落盘由 `Save` 承担，页边界不切坏多字节字符） |
+| `offload` | 内联大对象外置：内容寻址落盘 + 历史里只留占位文本（`ExtForMimeType` 显式覆盖表防扩展名静默改键） |
 
 ### toolname（tier0）
 
@@ -60,9 +60,9 @@
 | `sysprompt` | system prompt 分段组装：Section 化收集 → stable/dynamic 分离 |
 | `steering` | 运行中转向队列：turn 执行中用户插入的新输入按投递语义生效 |
 | `filestate` | 读后写一致性状态：编辑/覆写文件前必须读过，且读后文件未被改动 |
-| `pending` | — |
-| `sessionref` | — |
-| `memorypipe` | — |
+| `pending` | 反问/消歧挂起态的结构化载体：列内容恒为 State 的 JSON（写入端 `Encode` 单源），读路径只认 JSON，非法值降级为「无挂起」 |
+| `sessionref` | 跨会话引用快照注入：把另一个会话的结论以**有界、带来源、带失效点**的片段注入当前上下文 |
+| `memorypipe` | 记忆的**注入-引用-打标**三段判据（读写时机归宿主） |
 
 ### llm（tier2）
 
@@ -126,7 +126,7 @@
 | 子包 | 用途 |
 |---|---|
 | `toolprior` | 工具优先级三层约束（收紧语义，下层已设的限制不得放宽） |
-| `toolsched` | 注解驱动的工具并发调度与去重 |
+| `toolsched` | 注解驱动的工具并发调度（依赖分层 + 并行切组；并行许可按 `Hints` 三态判定——破坏性一票否决、幂等显式优先、只读次之、**未声明注解保守不并行**；**不做语义去重**——调度层无去重键可算，语义重复调用由宿主在装配前合并） |
 | `policy` | 操作审计门：敏感工具调用的策略判定 |
 | `gatecheck` | 审批层与沙箱层的联合判据——「两层是否都同意」的单点（policy 审批裁决 × guardx/sandbox 档位与预算） |
 | `preset` | 具名权限预设：把「隔离档位 × 审批模式 × 出口策略」三件散参数收成一份不可变、可自检的整份配置 |
@@ -142,19 +142,19 @@
 | `sast` | 确定性 SAST 前置扫描（不执行被扫代码） |
 | `bashguard` | Shell 命令静态风险裁决（自 guardx/bashguard 迁入）：经真 shell AST 判定只读性，不执行命令 |
 | `bgjob` | 远程后台作业 marker 协议原语：经宿主既有 SSH 会话起「脱离会话的长任务」，退出码走 marker 文件做终态探测与收尾（tools#106） |
-| `cmdpolicy` | 命令级放行裁决与事实面：命令解析后判定放行/拒绝，裁决与事实同仓；只收机制，业务词表由宿主注入 |
+| `cmdpolicy` | 命令级放行裁决与事实面：前缀 token 规则 + 三态裁决（allow 放行 / prompt 需人审 / forbidden 禁止），规则自带样例、加载期自检；裁决与事实同仓，只收机制，业务词表由宿主注入 |
 | `harness` | 外部 CLI agent 执行的进程事实强判据收尾骨架：三条不可协商（超时不是完成/取消不是完成/截断不是完整成功）+ ApplyProcessFacts 打回 partial + Synthesize 按进程事实合成最小结果 + StartupFailed 基础设施故障上抛；判据以 runtime externalharness 强口径为准合并（Experimental） |
 
 ### agent（tier3）
 
 | 子包 | 用途 |
 |---|---|
-| `iface` | — |
+| `iface` | Agent 执行面的协议中立声明：「一个 Agent 是什么、一次执行怎么读」（`Run(ctx, Input) (Result, error)` 窄接口，纯声明零依赖） |
 | `agentrun` | ReAct 运行样板与计划先行（PlanAndExecute）编排 |
 | `reflection` | 反思循环 |
 | `router` | 显式意图路由 |
 | `blackboard` | 无中心多专家协作黑板 |
 | `dispatch` | 通用派发守卫：allow 矩阵 + 深度上限 + 自派发拒绝 |
 | `clarify` | 澄清与标准化词表内核 |
-| `roundguard` | — |
+| `roundguard` | 回合守卫：模型侧循环的结局分类 / 次数预算 / 无进展检测与组合结论（跨宿主共享判据） |
 | `msg` | Agent↔模型中立消息数据面：Message/ToolCall/ToolSpec/Delta/Response + Role/DeltaKind 传输词表；Usage canonical 五字段止住四份 Usage 分叉；DeltaAggregator 按 Index 归组累加；零依赖（stdlib only） |
