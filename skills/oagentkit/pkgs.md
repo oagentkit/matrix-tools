@@ -31,6 +31,7 @@
 | `hookx` | 外部 hook 拦截协议：在关键拦截点派生子进程，stdin 喂 JSON |
 | `notifyx` | 生命周期事件通知出口（notify sink）：归一化事件契约可靠外发（webhook/HTTP），Emit 永不阻塞主流程，丢弃计数 + OnDrop 可观测 |
 | `notifyx/hook` | 挂点侧官方 shim：平台 shell 协议载荷归一化为 notifyx.Payload，映射表/ack 轮询/跨进程节流单源，cmd/notifyx-hook 供 hooks 一行接入 |
+| `delta` | (kind, iteration) 键控增量节流（惰性建流/权威快照优先/确定性收口扫序）+ 跨分片 `<think>` 标签分流（安全发射窗口）；pacer 同族键控层，自 goagent-kernel#660 收编（runtime#170） |
 
 ### textx（tier0）
 
@@ -130,6 +131,7 @@
 | `policy` | 操作审计门：敏感工具调用的策略判定 |
 | `gatecheck` | 审批层与沙箱层的联合判据——「两层是否都同意」的单点（policy 审批裁决 × guardx/sandbox 档位与预算） |
 | `preset` | 具名权限预设：把「隔离档位 × 审批模式 × 出口策略」三件散参数收成一份不可变、可自检的整份配置 |
+| `tooldisclose` | 渐进式工具披露 + 执行门禁：模型可见面从 schema 派生（toolname 净化单源）、披露完整性门两类失败二分（在目录未取回=可恢复 / 不在目录=不可恢复）、检索/占位符、guardx/invoke Stage 适配；自 goagent-kernel#660 收编（toolgate#189） |
 
 ### tools（tier2）
 

@@ -446,7 +446,8 @@
       ],
       "dependsOn": [
         "guardx",
-        "mcpkit"
+        "mcpkit",
+        "toolname"
       ],
       "ghDescription": "工具治理——优先级三层约束/注解驱动并发调度/操作审计门/构造期不可绕过的工具调用链",
       "topics": [
