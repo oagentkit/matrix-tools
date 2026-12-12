@@ -584,6 +584,58 @@ def sync_site_llms_docs(mt: Path, site: Path, rep: Report) -> str:
     return "regenerated" if changed else "same"
 
 
+def sync_site_module_pages(site: Path, rep: Report) -> str:
+    """用站点仓**自己的**生成器重新生成 modules.json 派生的模块页。
+
+    为什么必须由工具做（issue matrix-tools#351，2026-12-12 实测）：
+    站点持有矩阵源 modules.json 的两份副本（`data/` 与 `docs/public/`），
+    而 `docs/reference/packages.md` 等 21 个文件是**站点仓自己的生成器**
+    （`scripts/gen_module_pages.py` = `npm run gen:modules`）**从 data/modules.json 生成的**。
+    ⇒ 「拷副本」这一步做完之后，还有**一层「从拷过去的数据再生成」**，
+    而这一层以前**没有人负责** ⇒ 每次矩阵 latest 变动后，站点 main 的 packages.md 就陈旧
+    ⇒ **下一个站点 PR 的构建门禁**（`gen_module_pages.py --check`）当场判红。
+
+    实测：2026-12-12 obs.latest v0.11.2 → v0.12.0 后，站点 PR #144 的
+    「Build VitePress (no deploy)」红在
+    「以下文件与 modules.json 不同步，请跑 npm run gen:modules：- docs/reference/packages.md」，
+    而 `data/modules.json` 在 main 上**早已**是 v0.12.0（上一轮只同步了副本，没重生成模块页）。
+
+    做法：先 `--check`（判当前是否陈旧，**不写文件**），陈旧才重跑生成器 ⇒ 幂等、
+    且「没陈旧」时一个字都不动。生成器跑完再 `--check` 一次：仍不绿 ⇒ **判不了**
+    （黄色，不静默放过）。
+
+    返回：regenerated / same / missing
+    """
+    gen = site / "scripts" / "gen_module_pages.py"
+    if not gen.is_file():
+        rep.yellow("站点", f"找不到站点生成器 {gen}",
+                   "站点仓还没建，或生成器改名/移位了；站点生成物保持原样")
+        return "missing"
+
+    chk = run([sys.executable, str(gen), "--check"], cwd=str(site), check=False)
+    if chk.returncode == 0:
+        rep.info("站点", "站点生成物（packages.md 等）已与 modules.json 同步")
+        return "same"
+
+    rep.info("站点", "站点生成物与 modules.json 不同步，重跑站点生成器",
+             "生成器输出见下方；改动要随副本一起提交")
+    gen_run = run([sys.executable, str(gen)], cwd=str(site), check=False)
+    if gen_run.returncode != 0:
+        rep.yellow("站点", f"gen_module_pages.py 失败：\n{gen_run.stdout}\n{gen_run.stderr}",
+                   "生成器没跑成功 ⇒ 判不了；站点生成物保持原样（别手抄）")
+        return "missing"
+
+    re_chk = run([sys.executable, str(gen), "--check"], cwd=str(site), check=False)
+    if re_chk.returncode != 0:
+        rep.yellow("站点", f"重跑生成器后仍不同步：\n{re_chk.stdout}\n{re_chk.stderr}",
+                   "判不了 ⇒ 别提交；先查站点生成器")
+        return "missing"
+
+    rep.info("站点", "已用站点生成器重新生成模块页（packages.md 等）",
+             "改动随副本一起提交（源先、副本后）")
+    return "regenerated"
+
+
 def cmd_sync_matrix(args) -> int:
     """刷新矩阵源 versions.json → 拷到站点副本 → 给出提交指引。
 
@@ -692,6 +744,7 @@ def cmd_sync_matrix(args) -> int:
 
     sync_site_modules(mt, site, rep)
     sync_site_llms_docs(mt, site, rep)
+    sync_site_module_pages(site, rep)
 
     return emit(rep)
 
