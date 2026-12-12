@@ -19,7 +19,35 @@
     verify_ghost_packages.py --root ... --verbose
     verify_ghost_packages.py --selftest
 
-判定：某仓目录下含 *.go 的**包目录集合** vs modules.json 登记的包名集合，双向比对。
+判定：**按路径**比对仓内含 *.go 的包目录 vs modules.json 登记的包，双向。
+
+⚠️ 为什么必须按路径而不是按末段（2026-12-11 实测的四个绕过向量）：
+    旧实现把登记路径**截末段**再比对，于是
+      ① 仓里新增 `sub/core`（末段与已登记的 `core` 相同）→ **不报幽灵**；
+      ② `x/core` 与 `y/core` 同时存在、只登记 `core` → **两个都不报**；
+      ③ 新增名为 `api`/`config` 的包（旧 SKIP 名单按路径段豁免）→ **不报**；
+      ④ 登记了 `core`、仓里只有 `sub/core` → **不报「登记了但仓里没有」**。
+    四条都是**同一个根因**：末段比对把「目录」降维成了「字符串」，
+    于是路径前缀、重复叶子名、名单吞包全部绕过。
+    现在改成：登记包先**解析**成它应当落在的仓内相对路径，再做集合差。
+
+路径解析规则（与 matrix_paths 的 import 路径规则**同源不同码**——本脚本不 import
+它，见「为什么不共享」）：
+      · modules.json 的 `nestedPackageDirs` 登记的 → 就在那个嵌套目录里
+        （runtime/notifyx/hook、rag/wiki/fsstore、tools/acpx/codexparse）；
+      · 登记路径末段 == 仓名 → 落 **module 根**（llm / rag / toolname 的形态）；
+      · 其余（旧单仓形态 `knowledge/rag`、`worker/pglease`、`llm/port`）→
+        落在**仓根一级**、目录名 = 末段（拆分时中间层目录被丢掉）。
+    两个登记包解析到同一目录 ⇒ **登记歧义**，判红（否则「两个名字抢一个目录」，
+    比对时互相顶掉，等于凭空多出一个不被登记的目录）。
+
+⚠️ 为什么不 import matrix_paths 的规则函数：
+    判定层之间共享**判定**函数 = 共同盲区（本仓 AGENTS.md 硬规则）。本脚本的
+    解析规则是**判定**（判定某目录是不是幽灵包），matrix_paths 的
+    new_import_path 是**路径构造规则**——两者语义相近但用途不同，共享会让
+    「路径规则改了一处」直接变成「幽灵包判定跟着变」，而没人看见那次改动。
+    代价是规则要**手工保持一致**：本脚本的 --selftest 里有针对真实形态的
+    样本（ROOT 收口 / 嵌套目录 / 旧单仓形态），改 matrix_paths 时必须一起改这里。
 
 **兼容壳暂缓**（2026-11-10，issue matrix-tools#198）：modules.json **`compatShells`
 段登记的兼容壳路径**（如 `toolgate/invoke`）**暂缓判幽灵**——它是待删的
@@ -41,14 +69,23 @@ Deprecated 转发壳，不是忘了登记（给它登记进 `packages` 等于把
 
 退出码: 0 = 一致；1 = 有幽灵包或缺包。
 
-⚠️ **口径必须与 CONTRIBUTING 一致**：「`go list ./...` 的每个包都登记在 modules.json」。
+⚠️ **口径必须与 CONTRIBUTING 一致**：`go list ./...` 的每个包都登记在 modules.json。
    `go list ./...` 会把三种形态都算成包，而它们全都**编译/测试全绿**：
      ① 仓根的直接子目录         （旧实现能看见）
      ② 嵌套包 repo/foo/bar      （旧实现看不见）
      ③ 测试专用目录（只有 _test.go）（旧实现看不见）
-   实测（2026-10-22）：旧实现漏掉 ②③，两种形态 `go build ./... && go test ./...` 都绿，
-   即「幽灵包存在于 CI 完全看不见」——这正是本守卫要防的东西。
+   实测（2026-10-22）：旧实现漏掉 ②③，两种形态 `go build ./... && go test ./...`
+   都绿，即「幽灵包存在于 CI 完全看不见」——这正是本守卫要防的东西。
    所以这里按 `go list ./...` 的口径取数：递归 + 任何 .go 文件（含 _test.go）。
+
+⚠️ **SKIP 名单只收结构标记**（2026-12-11 修正）：
+   旧名单把 `api`/`config`/`web`/`tools`/`gen`/`proto`/`docs` 等
+   **普通词**也当豁免理由，于是「仓根新增一个叫 api 的包」守卫完全看不见
+   （绕过 ③）。现在只保留 Go 生态的结构标记（cmd / internal / testdata /
+   vendor / third_party / node_modules）——它们的名字本身就是「这里不是库包」
+   的约定。普通词不再是豁免理由：真出现时按「登记进 packages / 显式登记进
+   testOnlyPackages 段 / 把目录移走」三选一处理（fail-closed）。
+   ⚠️ SKIP 只对**含 .go 的目录**有意义（不含 .go 的目录根本不是包）。
 """
 
 from __future__ import annotations
@@ -58,13 +95,15 @@ import json
 import tempfile
 from pathlib import Path
 
-# 非包目录：含 .go 文件才算包，这些名字即使有 .go 也不是矩阵包。
-# 注意：SKIP 现在**按路径段**生效——嵌套包 repo/cmd/foo 里的 cmd 段同样豁免。
+# 仓根（module 根）标记：登记包落在这里时，实际目录就是仓根本身。
+ROOT = "<root>"
+
+# 结构性豁免（任意层级生效）：这些目录名在 Go 生态里是**结构标记**，
+# 其子树不是可 import 的库包——vendor 不进 go list、go tool 忽略 testdata、
+# internal 不可被外部 import、cmd/ 装的是 main 包。
+# ⚠️ **只放结构标记**，不放「也可能只是普通包名」的词（见模块 docstring）。
 SKIP = {
-    "docs", "doc", "testdata", "test", "examples", "example", "cmd",
-    "internal", "scripts", "tools", "ci", "hack", "build", "deploy",
-    "site", "web", "api", "config", "third_party", "vendor", "node_modules",
-    "gen", "proto", "migrations",
+    "cmd", "internal", "testdata", "vendor", "third_party", "node_modules",
 }
 
 
@@ -91,32 +130,66 @@ def skip_dir(name: str) -> bool:
 
 
 def actual_packages(repo_dir: Path) -> set[str]:
-    """仓内所有包目录的**相对路径**（相对仓根，用 posix 分隔）。
+    """仓内所有包目录的**相对路径**（相对仓根，posix 分隔；仓根用 ROOT 标记）。
 
     - 仓根本身就可能是包 —— 路径规则在「包名末段==仓名」时要求包落 module 根
-      （llm / rag 两个仓）。只扫子目录会把它们误报成「登记了但仓里没有」。
+      （llm / rag / toolname 三个仓）。只扫子目录会把它们误报成「登记了但仓里没有」。
     - 递归查找：嵌套包（repo/foo/bar）也是包（`go list ./...` 认它）。
     - SKIP 名单按**路径段**豁免：`cmd/`、`internal/` 整棵不算库包。
     """
     out: set[str] = set()
     if has_go(repo_dir):
-        out.add(repo_dir.name)
+        out.add(ROOT)
     for p in repo_dir.rglob("*"):
         if not p.is_dir():
             continue
-        rel = p.relative_to(repo_dir)
-        if any(skip_dir(seg) for seg in rel.parts):
+        rel = p.relative_to(repo_dir).as_posix()
+        if any(skip_dir(seg) for seg in rel.split("/")):
             continue
         if has_go(p):
-            out.add(rel.as_posix())
+            out.add(rel)
     return out
 
 
-def declared_packages(matrix: Path) -> dict[str, set[str]]:
-    """modules.json → {仓名: 登记的包名集合}。"""
+def declared_packages(matrix: Path) -> dict[str, list[str]]:
+    """modules.json → {仓名: 登记的包路径列表（原样，保留目录层级）}。
+
+    ⚠️ **不再截末段**：末段比对是四个绕过向量的共同根因（见模块 docstring）。
+    """
     data = json.loads(matrix.read_text(encoding="utf-8"))
-    return {m["repo"]: {p.rsplit("/", 1)[-1] for p in m["packages"]}
-            for m in data["modules"]}
+    return {m["repo"]: list(m.get("packages") or []) for m in data["modules"]}
+
+
+def nested_dirs(matrix: Path) -> dict[str, set[str]]:
+    """modules.json 的 nestedPackageDirs 段 → {仓名: 真实嵌套子目录包路径集合}。
+
+    这三个（runtime/notifyx/hook、rag/wiki/fsstore、tools/acpx/codexparse）
+    是全矩阵**仅有的**嵌套包目录——它们的中间层是路径的一部分，不丢。
+    段缺失 ⇒ 空集合（fail-closed：嵌套目录必须显式登记）。
+    """
+    data = json.loads(matrix.read_text(encoding="utf-8"))
+    out: dict[str, set[str]] = {}
+    for m in data["modules"]:
+        nd = set(m.get("nestedPackageDirs") or ())
+        if nd:
+            out[m["repo"]] = nd
+    return out
+
+
+def resolve_declared(repo: str, pkg: str, nested: set[str]) -> str:
+    """登记包 → 它在仓里**应当落在**的相对路径。
+
+      · nestedPackageDirs 登记的 → 就在那个嵌套目录里；
+      · 末段 == 仓名 → 落 module 根（ROOT）；
+      · 其余（旧单仓形态 knowledge/rag、worker/pglease、llm/port）→ 落在
+        **仓根一级**、目录名 = 末段（拆分时中间层目录被丢掉）。
+    """
+    if pkg in nested:
+        return pkg
+    leaf = pkg.rsplit("/", 1)[-1]
+    if leaf == repo:
+        return ROOT
+    return leaf
 
 
 def compat_shells(matrix: Path) -> dict[str, set[str]]:
@@ -131,13 +204,16 @@ def compat_shells(matrix: Path) -> dict[str, set[str]]:
     （fail-closed：豁免的最危险失效形态是「一直豁免、从没核对过」）。
     豁免自熄：壳真被删掉后目录消失 ⇒ 没有幽灵可暂缓 ⇒ 登记条目自然失效，
     不需要任何人来摘豁免。
+
+    路径归一：登记里可能写成 `invoke` 或 `toolgate/invoke`（仓名前缀），
+    两种都归一到**仓内相对路径**再比对。
     """
     out: dict[str, set[str]] = {}
     data = json.loads(matrix.read_text(encoding="utf-8"))
     for entry in data.get("compatShells") or []:
         repo, path = entry.get("repo"), entry.get("path")
         if repo and path:
-            out.setdefault(repo, set()).add(path)
+            out.setdefault(repo, set()).add(_normalize_exempt(repo, path))
     return out
 
 
@@ -157,33 +233,50 @@ def test_only_packages(matrix: Path) -> dict[str, set[str]]:
     for entry in data.get("testOnlyPackages") or []:
         repo, path = entry.get("repo"), entry.get("path")
         if repo and path:
-            out.setdefault(repo, set()).add(path)
+            out.setdefault(repo, set()).add(_normalize_exempt(repo, path))
     return out
 
 
-def judge(base: Path, declared: dict[str, set[str]],
+def _normalize_exempt(repo: str, path: str) -> str:
+    """豁免路径归一：去掉仓名前缀（toolgate/invoke → invoke）。"""
+    p = path.strip("/")
+    prefix = repo + "/"
+    if p.startswith(prefix):
+        p = p[len(prefix):]
+    return p
+
+
+def judge(base: Path, declared: dict[str, list[str]],
           defer: dict[str, set[str]] | None = None,
-          test_only: dict[str, set[str]] | None = None
+          test_only: dict[str, set[str]] | None = None,
+          nested: dict[str, set[str]] | None = None
           ) -> tuple[list[str], dict[str, list[str]], dict[str, list[str]],
-                     dict[str, list[str]], int, list[str]]:
+                     dict[str, list[str]], int, list[str],
+                     dict[str, list[str]], dict[str, list[str]]]:
     """判定本体。
 
-    返回 (不一致的仓, 幽灵包, 缺失包, 兼容壳暂缓, 实际检查到的仓数, 跳过的仓)。
+    返回 (不一致的仓, 幽灵包, 缺失包, 兼容壳暂缓, 实际检查到的仓数,
+    跳过的仓, 测试专用目录暂缓, 登记歧义)。
 
     `defer` 是 compat_shells() 的产物：{仓名: 暂缓判幽灵的包相对路径}
     （来源：modules.json 的 compatShells 段，toolgate#93 建立的机器可读登记）。
     暂缓不等于放过——暂缓的路径单独返回、由调用方显式打印（豁免必须可见，
     「安静地跳过」会让豁免名单变成没人核对的黑洞）。
 
+    `nested` 是 nested_dirs() 的产物：{仓名: 真实嵌套包目录}。
+    判定登记包落在哪，只用这一份登记 + 仓名，不猜路径形状。
+
     抽成独立函数是为了能离线自测——判据必须能对着**故意造坏**的样本跑。
     """
     defer = defer or {}
     test_only = test_only or {}
+    nested = nested or {}
     bad: list[str] = []
     ghosts: dict[str, list[str]] = {}
     missings: dict[str, list[str]] = {}
     deferred: dict[str, list[str]] = {}
     testonly_deferred: dict[str, list[str]] = {}
+    ambiguous: dict[str, list[str]] = {}
     checked = 0
     skipped: list[str] = []
     for repo, pkgs in sorted(declared.items()):
@@ -193,34 +286,43 @@ def judge(base: Path, declared: dict[str, set[str]],
             continue
         checked += 1
         actual = actual_packages(d)
-        # 比对按**包名末段**（矩阵登记的就是末段），幽灵包按相对路径报出，
-        # 嵌套的幽灵要看得见是哪一层。
-        actual_names = {rel.rsplit("/", 1)[-1] for rel in actual}
-        raw_ghost = sorted(rel for rel in actual if rel.rsplit("/", 1)[-1] not in pkgs)
+        nd = nested.get(repo, set())
+        # 登记包 → 应当落地的相对路径；两个登记包撞同一目录 = 登记歧义。
+        resolved: dict[str, list[str]] = {}
+        for pkg in pkgs:
+            resolved.setdefault(resolve_declared(repo, pkg, nd), []).append(pkg)
+        amb = {path: sorted(v) for path, v in resolved.items() if len(v) > 1}
+        covered = set(resolved)
         # 兼容壳暂缓按**完整相对路径**匹配（窄口：不是整仓豁免——
         # 同仓其它未登记目录照报，壳路径多出来一层也不算）
         shells = defer.get(repo, set())
         # 测试专用目录（testOnlyPackages 段登记）：不是库包，不算幽灵；
         # 但**可见**——单独列出，不静默跳过（两类暂缓分开报，标签要说准）。
         tonly = test_only.get(repo, set())
+        raw_ghost = sorted(rel for rel in actual if rel not in covered)
         held = sorted(rel for rel in raw_ghost if rel in shells)
         tonly_held = sorted(rel for rel in raw_ghost
                             if rel in tonly and rel not in shells)
         ghost = sorted(rel for rel in raw_ghost
                        if rel not in shells and rel not in tonly)
-        missing = sorted(pkgs - actual_names)
+        # 缺包：登记包解析出来的路径在仓里不存在（报**登记名**，不是路径）
+        missing = sorted(pkg for path, v in resolved.items() if path not in actual
+                         for pkg in v)
         if held:
             deferred[repo] = held
         if tonly_held:
             testonly_deferred[repo] = tonly_held
-        if ghost or missing:
+        if amb:
+            ambiguous[repo] = [f"{path} ← {'/'.join(v)}"
+                                for path, v in sorted(amb.items())]
+        if ghost or missing or amb:
             bad.append(repo)
             if ghost:
                 ghosts[repo] = ghost
             if missing:
                 missings[repo] = missing
     return (bad, ghosts, missings, deferred, checked, skipped,
-            testonly_deferred)
+            testonly_deferred, ambiguous)
 
 
 def selftest() -> int:
@@ -239,6 +341,13 @@ def selftest() -> int:
       ⑧ 兼容壳（modules.json compatShells 段登记）→ 暂缓不报（toolgate/invoke 形态）
       ⑨ 兼容壳豁免必须窄：同仓其它幽灵     → 仍必报；未登记的路径 → 不豁免；
          compatShells 段缺失 ⇒ 零豁免（fail-closed）
+      ⑩ 测试专用目录（testOnlyPackages 段登记）→ 不判幽灵、未登记 ⇒ 照报
+      ⑪ 路径前缀绕过：仓里有 sub/core、登记 core → 必须报幽灵（旧实现漏）
+      ⑫ 同叶子名多目录：x/core 与 y/core、只登记 core → 两个都报 + 报缺包
+      ⑬ SKIP 名单吞包：仓根新增 api / config → 必须报幽灵（旧实现漏）
+      ⑭ 登记了 core、仓里只有 sub/core → 必须报「登记了但仓里没有」
+      ⑮ 大小写差异（NewPkg vs 登记 newpkg）→ 必须报幽灵 + 报缺包
+      ⑯ 登记歧义（两个登记包解析到同一目录）→ 必须判红
     """
     fails: list[str] = []
 
@@ -313,7 +422,8 @@ def selftest() -> int:
 
         declared = declared_packages(matrix)
         defer = compat_shells(matrix)
-        bad, ghosts, missings, held, checked, skipped, _ = judge(base, declared, defer)
+        (bad, ghosts, missings, held, checked, skipped, _, _) = judge(
+            base, declared, defer)
 
         # ① 普通幽灵包
         check("① 普通幽灵包被报出", "ghostplain" in ghosts.get("beta", []), True)
@@ -340,16 +450,18 @@ def selftest() -> int:
         check("⑥ 不一致名单恰好 alpha+beta", sorted(bad), ["alpha", "beta"])
 
         # ⑨ fail-closed：defer 为空（compatShells 段被删）⇒ 兼容壳立刻变回真幽灵
-        bad_nc, ghosts_nc, _, held_nc, _, _, _ = judge(base, declared, {})
+        (bad_nc, ghosts_nc, _, held_nc, _, _, _, _) = judge(base, declared, {})
         check("⑨ 无豁免时兼容壳报幽灵", "shell" in ghosts_nc.get("delta", []), True)
         check("⑨ 无豁免时暂缓清单为空", held_nc, {})
 
         # ④ 反向样本：把 beta/core 删掉 ⇒ 「登记了但仓里没有」必须报出
         (base / "beta" / "core" / "p.go").unlink()
         (base / "beta" / "core").rmdir()
-        bad2, _, missings2, _, _, _, _ = judge(base, declared, defer)
-        check("④ 登记了但仓里没有 → 报出", "core" in missings2.get("beta", []), True)
+        bad2, _, missings2, _, _, _, _, _ = judge(base, declared, defer)
+        check("④ 登记了但仓里没有 → 报出", "beta/core" in missings2.get("beta", []), True)
         check("④ 该仓判为不一致", "beta" in bad2, True)
+        # 复原（后面的样本要它存在）
+        mk("beta", "core")
 
         # ⑩ 测试专用目录（testOnlyPackages 段登记）：不是库包 ⇒ 不算幽灵；
         #    未登记 ⇒ 照报（fail-closed：豁免必须窄口、必须显式）
@@ -378,7 +490,7 @@ def selftest() -> int:
         declared10 = declared_packages(matrix)
         defer10 = compat_shells(matrix)
         (bad10, ghosts10, _, held10, _, _,
-         tonly_held10) = judge(base, declared10, defer10, tonly)
+         tonly_held10, _) = judge(base, declared10, defer10, tonly)
         check("⑩ 已登记的测试专用目录不判幽灵",
               "onlytest" in ghosts10.get("delta", []), False)
         check("⑩ 已登记的测试专用目录不算兼容壳",
@@ -386,14 +498,95 @@ def selftest() -> int:
         check("⑩ 已登记的测试专用目录单独可见",
               sorted(tonly_held10.get("delta", [])), ["onlytest"])
         # 未登记的测试专用目录 ⇒ 照报（豁免必须窄口）
-        bad10b, ghosts10b, _, _, _, _, _ = judge(base, declared10, defer10, {})
+        (bad10b, ghosts10b, _, _, _, _, _, _) = judge(base, declared10, defer10, {})
         check("⑩ 未登记的测试专用目录照报幽灵",
               "onlytest" in ghosts10b.get("delta", []), True)
+
+        # ── ⑪⑬⑮⑯：2026-12-11 新增的四个绕过向量（末段比对的共同根因）──
+        # 形态对照（真实形态）：
+        #   epsilon/core 已登记 + epsilon/sub/core 未登记 → sub/core 是幽灵
+        #   zeta 只有 x/core、y/core（只登记 core）        → 两个都是幽灵 + 缺包
+        #   eta 有 core + api + config                     → api/config 是幽灵
+        #   iota 有 NewPkg（登记 newpkg）                  → 大小写不同 ⇒ 幽灵 + 缺包
+        #   kappa 只有 sub/core（登记 core）               → 缺包 + 幽灵
+        #   lambda 登记 core 与 x/core（解析撞车）          → 登记歧义
+        mk("epsilon", "core")
+        mk("epsilon", "sub/core")
+        mk("zeta", "x/core")
+        mk("zeta", "y/core")
+        mk("eta", "core")
+        mk("eta", "api")
+        mk("eta", "config")
+        mk("iota", "NewPkg")
+        mk("kappa", "sub/core")
+        mk("lambda", "core")
+        matrix.write_text(json.dumps({"modules": [
+            {"repo": "alpha", "packages": ["alpha", "alpha/core"], "tier": 0},
+            {"repo": "beta", "packages": ["beta/core"], "tier": 0},
+            {"repo": "delta", "packages": ["delta/core"], "tier": 0},
+            {"repo": "epsilon", "packages": ["epsilon/core"], "tier": 0},
+            {"repo": "zeta", "packages": ["zeta/core"], "tier": 0},
+            {"repo": "eta", "packages": ["eta/core"], "tier": 0},
+            {"repo": "iota", "packages": ["iota/newpkg"], "tier": 0},
+            {"repo": "kappa", "packages": ["kappa/core"], "tier": 0},
+            {"repo": "lambda", "packages": ["lambda/core", "lambda/x/core"],
+             "tier": 0},
+        ], "compatShells": [
+            {"repo": "alpha", "path": "shell",
+             "module": "github.com/oagentkit/alpha/shell",
+             "until": "v0.2.0", "removedIn": "v0.3.0"},
+            {"repo": "delta", "path": "shell",
+             "module": "github.com/oagentkit/delta/shell",
+             "until": "v0.2.0", "removedIn": "v0.3.0"},
+        ], "testOnlyPackages": [
+            {"repo": "delta", "path": "onlytest",
+             "module": "github.com/oagentkit/delta/onlytest",
+             "reason": "只有 _test.go 的测试专用目录"},
+        ]}, ensure_ascii=False), encoding="utf-8")
+        declaredB = declared_packages(matrix)
+        deferB = compat_shells(matrix)
+        tonlyB = test_only_packages(matrix)
+        (badB, ghostsB, missingsB, _, _, _, _, ambB) = judge(
+            base, declaredB, deferB, tonlyB)
+
+        # ⑪ 路径前缀绕过：sub/core 不因末段与 core 相同而豁免
+        check("⑪ 路径前缀绕过 → sub/core 报幽灵",
+              "sub/core" in ghostsB.get("epsilon", []), True)
+        check("⑪ 已登记的 core 不报幽灵",
+              "core" in ghostsB.get("epsilon", []), False)
+        check("⑪ 仓判为不一致", "epsilon" in badB, True)
+        # ⑫ 同叶子名多目录：两个都报，且 core 判缺包
+        check("⑫ 同叶子名多目录 → x/core 报幽灵",
+              "x/core" in ghostsB.get("zeta", []), True)
+        check("⑫ 同叶子名多目录 → y/core 报幽灵",
+              "y/core" in ghostsB.get("zeta", []), True)
+        check("⑫ 同叶子名多目录 → 登记的 core 判缺包",
+              "zeta/core" in missingsB.get("zeta", []), True)
+        # ⑬ SKIP 名单吞包：api / config 不再被豁免
+        check("⑬ SKIP 名单吞包 → api 报幽灵",
+              "api" in ghostsB.get("eta", []), True)
+        check("⑬ SKIP 名单吞包 → config 报幽灵",
+              "config" in ghostsB.get("eta", []), True)
+        check("⑬ 已登记的 core 不报幽灵",
+              "core" in ghostsB.get("eta", []), False)
+        # ⑮ 大小写差异：NewPkg ≠ newpkg
+        check("⑮ 大小写差异 → NewPkg 报幽灵",
+              "NewPkg" in ghostsB.get("iota", []), True)
+        check("⑮ 大小写差异 → newpkg 判缺包",
+              "iota/newpkg" in missingsB.get("iota", []), True)
+        # ⑭ 登记了 core、仓里只有 sub/core → 缺包必须报出
+        check("⑭ 只有嵌套同名目录 → 登记的 core 判缺包",
+              "kappa/core" in missingsB.get("kappa", []), True)
+        check("⑭ 只有嵌套同名目录 → sub/core 报幽灵",
+              "sub/core" in ghostsB.get("kappa", []), True)
+        # ⑯ 登记歧义：两个登记包解析到同一目录
+        check("⑯ 登记歧义被报出", "lambda" in ambB, True)
+        check("⑯ 登记歧义使仓判为不一致", "lambda" in badB, True)
 
         # ⑤ 一个仓都没查到 ⇒ 不得显示全绿（main 里判红）
         empty = base / "empty"
         empty.mkdir()
-        bad3, _, _, _, checked3, _, _ = judge(empty, declared, defer)
+        bad3, _, _, _, checked3, _, _, _ = judge(empty, declared, defer)
         check("⑤ 一个仓都没查到 → checked==0", checked3, 0)
         check("⑤ 一个仓都没查到 → 判为不一致", bool(bad3) or checked3 == 0, True)
 
@@ -403,7 +596,8 @@ def selftest() -> int:
             print(f"   - {f}")
         return 1
     print("✅ verify_ghost_packages 自测通过"
-          "（幽灵包 / 嵌套幽灵包 / 测试专用包 / 缺包 必报；合规与 SKIP 名单不误报；"
+          "（幽灵包 / 嵌套幽灵包 / 测试专用包 / 缺包 必报；路径前缀、同叶子名多目录、"
+          "SKIP 吞包、大小写差异、登记歧义全部判红；合规与结构标记目录不误报；"
           "兼容壳按 compatShells 登记暂缓且豁免窄口、段缺失即 fail-closed）")
     return 0
 
@@ -448,6 +642,7 @@ def main() -> int:
         print()
 
     declared = declared_packages(matrix)
+    nested = nested_dirs(matrix)
     root = Path(args.root).expanduser().resolve()
     # 各仓可能平铺在 root 下，也可能统一放在 root/<repos-dir>/ 下。
     # 两种都认：先试平铺，再试子目录——否则传错参数会「全部跳过」并显示全绿，
@@ -462,7 +657,7 @@ def main() -> int:
     print(f"各仓目录: {base}\n")
 
     (bad, ghosts, missings, deferred, checked, skipped,
-     testonly_deferred) = judge(base, declared, defer, tonly)
+     testonly_deferred, ambiguous) = judge(base, declared, defer, tonly, nested)
     for repo in skipped:
         print(f"  {repo:<12} ⏭  工作目录不存在（跳过）：{base / repo}")
     for repo in sorted(deferred):
@@ -472,8 +667,14 @@ def main() -> int:
               f" {testonly_deferred[repo]}")
     for repo in bad:
         print(f"  {repo:<12} ⚠️")
+        if repo in ambiguous:
+            print(f"      🧩 登记歧义（两个登记包解析到同一目录）: {ambiguous[repo]}")
         if repo in ghosts:
             print(f"      👻 幽灵包（仓里有、矩阵没登记）: {ghosts[repo]}")
+            for g in ghosts[repo]:
+                if "/" in g:
+                    print(f"          （{g} 是嵌套目录：真要在那里放库包，"
+                          f"须在 modules.json 的 nestedPackageDirs 段登记）")
         if repo in missings:
             print(f"      ❌ 登记了但仓里没有: {missings[repo]}")
     if not bad and args.verbose:
