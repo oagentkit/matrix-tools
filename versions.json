@@ -9,7 +9,7 @@
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 4,
   "moduleCount": 14,
-  "packageCount": 89,
+  "packageCount": 90,
   "modules": [
     {
       "repo": "textx",
@@ -681,7 +681,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.33.1",
+      "latest": "v0.34.0",
       "packages": [
         {
           "pkg": "fence",
@@ -740,6 +740,10 @@
         {
           "pkg": "ticket",
           "importPath": "github.com/oagentkit/guardx/ticket"
+        },
+        {
+          "pkg": "backend",
+          "importPath": "github.com/oagentkit/guardx/backend"
         }
       ],
       "matrixDeps": [],
@@ -1118,6 +1122,22 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.78.0",
               "to": "v0.79.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.34.0",
+          "date": "2026-12-13",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.49.0",
+              "to": "v0.51.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.79.0",
+              "to": "v0.82.0"
             }
           ]
         }

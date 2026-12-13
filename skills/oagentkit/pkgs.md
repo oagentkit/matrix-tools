@@ -19,6 +19,7 @@
 | `netguard` | 出站 URL 守卫（SSRF 防护）：凡服务端代发 HTTP 的出口统一判定；IP 策略依据单源 egress，不私补网段表 |
 | `rbac` | 角色能力矩阵机制：角色→能力集查表、只读档由矩阵推导、授权面指纹；词表是宿主数据，本包只收机制 |
 | `ticket` | 一次性短时授权票据：签发/消费/过期/用途绑定，消费即作废（用过即焚）；机制与策略分离 |
+| `backend` | 任务式执行后端契约面：Isolation 轴（none/process/container/VM，与 sandbox.Level 对应关系只写注释）+ 能力自报（沉默按最弱）+ Registry 选择判据（无满足者拒/满足者取最弱）+ ExecPolicy 容器硬约束 + Inline 兜底；自 goagent-kernel 收编（guardx#254 / kernel#658） |
 
 ### runtime（tier0）
 
