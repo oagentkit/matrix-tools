@@ -494,7 +494,8 @@
       ],
       "heavyDeps": [
         "github.com/cloudwego/eino",
-        "mvdan.cc/sh/v3"
+        "mvdan.cc/sh/v3",
+        "github.com/dop251/goja"
       ],
       "dependsOn": [
         "textx",
