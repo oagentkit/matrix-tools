@@ -19,5 +19,5 @@
 | tier2 | [`rag`](https://github.com/oagentkit/rag) | 知识检索与本体层——向量化/混合召回/重排 + 实体关系本体契约 | eino、milvus-sdk-go、yaml.v3 | `rag/AGENTS.md` |
 | tier2 | [`skillkit`](https://github.com/oagentkit/skillkit) | SKILL.md 渐进披露 + 领域包契约 + 装配血缘 | eino、yaml.v3、semver | `skillkit/AGENTS.md` |
 | tier2 | [`toolgate`](https://github.com/oagentkit/toolgate) | 工具优先级/并发调度/操作审计门/不可绕过的调用链 | eino、yaml.v3 | `toolgate/AGENTS.md` |
-| tier2 | [`tools`](https://github.com/oagentkit/tools) | CLI 编码 agent 统一调用/公开检索/git 沙箱/SAST 扫描/Shell 静态裁决 | eino、sh | `tools/AGENTS.md` |
+| tier2 | [`tools`](https://github.com/oagentkit/tools) | CLI 编码 agent 统一调用/公开检索/git 沙箱/SAST 扫描/Shell 静态裁决 | eino、sh、goja | `tools/AGENTS.md` |
 | tier3 | [`agent`](https://github.com/oagentkit/agent) | ReAct 运行样板/反思循环/意图路由/多专家黑板/派发守卫/澄清 | eino、openai、yaml.v3 | `agent/AGENTS.md` |
