@@ -63,7 +63,7 @@ description: >-
 
 | 我要做什么 | 用什么 | import 拖累面 | 组合提示 | 红线 |
 |---|---|---|---|---|
-| RAG（向量化/混合召回/重排） | `rag`（knowledge/rag） | eino、milvus-sdk-go、yaml.v3 | milvus SDK 重依赖隔离在此 | — |
+| RAG（向量化/混合召回/重排） | `rag`（knowledge/rag） | client、eino、grpc、yaml.v3 | milvus SDK 重依赖隔离在此 | — |
 | DB 即队列 / PG 选主 | `queue`（worker/sqlqueue/pglease/sqllease） | pq、sqlite | worker 消费骨架 + pglease Postgres Lease 主备单活 | — |
 | system prompt 组装 / 运行中转向 | `promptx`（sysprompt/steering/filestate） | — | 分段组装 sysprompt、运行中转向 steering、文件读后写一致性 filestate | — |
 | SKILL.md 渐进披露 / 装配血缘 | `skillkit`（skill/pack/lineage） | eino、semver、yaml.v3 | skill 渐进披露、pack 领域包契约、lineage 装配血缘 | — |
