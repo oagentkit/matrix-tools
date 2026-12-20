@@ -16,7 +16,7 @@
 | tier2 | [`mcpkit`](https://github.com/oagentkit/mcpkit) | MCP 客户端/工具池/建连单飞 | mcp-go、jsonschema、eino | `mcpkit/AGENTS.md` |
 | tier2 | [`obs`](https://github.com/oagentkit/obs) | 敏感操作的结构化审计留痕 | — | `obs/AGENTS.md` |
 | tier2 | [`queue`](https://github.com/oagentkit/queue) | DB 即队列 + Postgres 选主 Lease | pq、sqlite | `queue/AGENTS.md` |
-| tier2 | [`rag`](https://github.com/oagentkit/rag) | 知识检索与本体层——向量化/混合召回/重排 + 实体关系本体契约 | eino、milvus-sdk-go、yaml.v3 | `rag/AGENTS.md` |
+| tier2 | [`rag`](https://github.com/oagentkit/rag) | 知识检索与本体层——向量化/混合召回/重排 + 实体关系本体契约 | eino、client、grpc、yaml.v3 | `rag/AGENTS.md` |
 | tier2 | [`skillkit`](https://github.com/oagentkit/skillkit) | SKILL.md 渐进披露 + 领域包契约 + 装配血缘 | eino、yaml.v3、semver | `skillkit/AGENTS.md` |
 | tier2 | [`toolgate`](https://github.com/oagentkit/toolgate) | 工具优先级/并发调度/操作审计门/不可绕过的调用链 | eino、yaml.v3 | `toolgate/AGENTS.md` |
 | tier2 | [`tools`](https://github.com/oagentkit/tools) | CLI 编码 agent 统一调用/公开检索/git 沙箱/SAST 扫描/Shell 静态裁决 | eino、sh、goja | `tools/AGENTS.md` |
