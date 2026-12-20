@@ -354,7 +354,8 @@
       ],
       "heavyDeps": [
         "github.com/cloudwego/eino",
-        "github.com/milvus-io/milvus-sdk-go/v2",
+        "github.com/milvus-io/milvus/client/v2",
+        "google.golang.org/grpc",
         "gopkg.in/yaml.v3"
       ],
       "dependsOn": [
