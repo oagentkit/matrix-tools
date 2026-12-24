@@ -4760,7 +4760,7 @@
       "repo": "llm",
       "url": "https://github.com/oagentkit/llm",
       "tier": 2,
-      "latest": "v0.27.5",
+      "latest": "v0.28.0",
       "packages": [
         {
           "pkg": "llm",
@@ -7592,7 +7592,7 @@
       "repo": "agent",
       "url": "https://github.com/oagentkit/agent",
       "tier": 3,
-      "latest": "v0.19.0",
+      "latest": "v0.19.1",
       "packages": [
         {
           "pkg": "iface",
@@ -8623,6 +8623,17 @@
               "dep": "golang.org/x/sys",
               "from": "v0.48.0",
               "to": "v0.51.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.19.1",
+          "date": "2026-12-24",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/llm",
+              "from": "v0.27.5",
+              "to": "v0.28.0"
             }
           ]
         }
