@@ -15,7 +15,7 @@
       "repo": "textx",
       "url": "https://github.com/oagentkit/textx",
       "tier": 0,
-      "latest": "v0.17.0",
+      "latest": "v0.17.1",
       "packages": [
         {
           "pkg": "textutil",
@@ -307,6 +307,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.78.0",
               "to": "v0.90.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.17.1",
+          "date": "2026-12-27",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.90.0",
+              "to": "v0.92.0"
             }
           ]
         }
