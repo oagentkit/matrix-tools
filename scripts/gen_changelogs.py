@@ -358,6 +358,14 @@ def render_entry(c: dict) -> tuple[str, str, list[str]]:
     return ctype, head, body
 
 
+# 版本段标题行：`## [vX.Y.Z]` / `## [vX.Y.Z-rc.1]`——发布层（semver_key /
+# release.py 的 _MAIN_TAG_RE / repo_meta.MAIN_TAG_RE）明确支持预发布版本 ⇒
+# 段头识别必须同样认预发布后缀；否则预写的 vX.Y.Z-rc.N 待发版段会被
+# pending_version / _section_spans 漏掉 ⇒ 无参重生成把它吞掉（护栏失效）、
+# --check 必红、refresh_pending_section 报「无待发版段」。
+SECTION_HEADING_RE = re.compile(r"^## \[(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.\-]+)?)\]", re.M)
+
+
 def pending_version(repo_dir: Path, repo: str) -> str | None:
     """提交版 CHANGELOG 的**待发版段**版本号（若有）。
 
@@ -374,8 +382,8 @@ def pending_version(repo_dir: Path, repo: str) -> str | None:
     out = Path(repo_dir) / "CHANGELOG.md"
     if not out.exists():
         return None
-    secs = re.findall(r"^## \[(v\d+\.\d+\.\d+)\]", out.read_text(encoding="utf-8"),
-                       re.M)
+    secs = [m.group(1) for m in
+            SECTION_HEADING_RE.finditer(out.read_text(encoding="utf-8"))]
     if not secs:
         return None
     tags = tags_in_order(repo_dir)
@@ -409,12 +417,11 @@ def _section_spans(text: str) -> list[tuple[str, int, int]]:
     结束行号 = 下一个版本段标题行号（末段到文末）。
     """
     lines = text.splitlines()
-    idxs = [i for i, ln in enumerate(lines)
-            if re.match(r"^## \[(v\d+\.\d+\.\d+)\]", ln)]
+    idxs = [i for i, ln in enumerate(lines) if SECTION_HEADING_RE.match(ln)]
     out: list[tuple[str, int, int]] = []
     for n, i in enumerate(idxs):
         j = idxs[n + 1] if n + 1 < len(idxs) else len(lines)
-        m = re.match(r"^## \[(v\d+\.\d+\.\d+)\]", lines[i])
+        m = SECTION_HEADING_RE.match(lines[i])
         out.append((m.group(1), i, j))
     return out
 
@@ -1014,6 +1021,63 @@ def selftest() -> int:
               "手写补充：这一版还有一段迁移说明。" in cl4, True)
         rc10, _ = run_check3()
         check("重刷: 保留手写补充后 --check 仍绿", rc10, 0)
+
+        # ── 预发布版本（vX.Y.Z-rc.N）的待发版段不能被无参重生成吞掉 ──
+        # 发布层允许预发布版本（release.py 的 semver_key / _MAIN_TAG_RE、
+        # repo_meta.MAIN_TAG_RE 都明确支持）；但 pending_version / _section_spans
+        # 原先只认严格 vX.Y.Z ⇒ v0.2.0-rc.1 的预写段识别不到 ⇒ 无参重生成
+        # 丢段（F4 护栏失效）、--check 必红、refresh_pending_section 报「无待发版段」。
+        repo_rc = tmp / "demorc"
+        repo_rc.mkdir()
+        _git(repo_rc, "init", "-q", "-b", "main")
+        _git(repo_rc, "config", "user.email", "t@example.com")
+        _git(repo_rc, "config", "user.name", "T")
+        (repo_rc / "a.go").write_text("package demorc\n")
+        _git(repo_rc, "add", "-A")
+        _git(repo_rc, "commit", "-q", "-m", "feat(x): 第一个功能")
+        _git(repo_rc, "tag", "-a", "v0.1.0", "-m", "v0.1.0")
+        (repo_rc / "b.go").write_text("package demorc\n")
+        _git(repo_rc, "add", "-A")
+        _git(repo_rc, "commit", "-q", "-m", "feat(y): 第二个功能")
+        (repo_rc / "CHANGELOG.md").write_text(render(repo_rc, "demorc", "v0.2.0-rc.1"))
+        _git(repo_rc, "add", "-A")
+        _git(repo_rc, "commit", "-q", "-m", "docs(changelog): 预写 v0.2.0-rc.1 段")
+        check("预发布待发版段: pending_version 识别 rc 段",
+              pending_version(repo_rc, "demorc"), "v0.2.0-rc.1")
+        nv_rc, auto_rc = resolve_next_version(repo_rc, "demorc")
+        check("预发布待发版段: resolve_next_version 自动识别",
+              (nv_rc, auto_rc), ("v0.2.0-rc.1", True))
+        regen_rc = render(repo_rc, "demorc", nv_rc)
+        check("预发布待发版段: 带 pending 重生成仍含 rc 段",
+              "## [v0.2.0-rc.1]" in regen_rc, True)
+        import io as _io5
+        import contextlib as _ctx5
+        sv5 = sys.argv
+        sys.argv = ["gen_changelogs.py", "--repo", "demorc",
+                    "--root", str(tmp), "--check"]
+        b5 = _io5.StringIO()
+        try:
+            with _ctx5.redirect_stdout(b5):
+                rc_rc = main()
+        finally:
+            sys.argv = sv5
+        check("预发布待发版段: --check 在有 rc 预写段时通过", rc_rc, 0)
+        sv6 = sys.argv
+        sys.argv = ["gen_changelogs.py", "--repo", "demorc", "--root", str(tmp)]
+        b6 = _io5.StringIO()
+        try:
+            with _ctx5.redirect_stdout(b6):
+                rc_rc2 = main()
+        finally:
+            sys.argv = sv6
+        written_rc = (repo_rc / "CHANGELOG.md").read_text(encoding="utf-8")
+        check("预发布待发版段: 无参重生成后 rc 段仍在",
+              "## [v0.2.0-rc.1]" in written_rc, True)
+        check("预发布待发版段: 无参重生成 exit 0", rc_rc2, 0)
+        st_rc, note_rc = refresh_pending_section(repo_rc, "demorc")
+        check("预发布待发版段: refresh_pending_section 定位到 rc 段",
+              (st_rc, "v0.2.0-rc.1" in note_rc, "无待发版段" in note_rc),
+              ("noop", True, False))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
