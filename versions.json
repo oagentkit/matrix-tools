@@ -742,7 +742,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.4",
+      "latest": "v0.34.5",
       "packages": [
         {
           "pkg": "fence",
@@ -1242,6 +1242,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.90.0",
               "to": "v0.93.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.34.5",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.0",
+              "to": "v0.93.1"
             }
           ]
         }
