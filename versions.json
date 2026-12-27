@@ -6939,7 +6939,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.0",
+      "latest": "v0.22.1",
       "packages": [
         {
           "pkg": "acpx",
@@ -8056,6 +8056,27 @@
               "dep": "mvdan.cc/sh/v3",
               "from": "v3.14.1",
               "to": "v3.15.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.22.1",
+          "date": "2026-12-27",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.17.0",
+              "to": "v0.17.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.0",
+              "to": "v0.55.2"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.90.0",
+              "to": "v0.92.0"
             }
           ]
         }
