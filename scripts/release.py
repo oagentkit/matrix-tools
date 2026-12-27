@@ -710,24 +710,36 @@ def cmd_sync_matrix(args) -> int:
     if site_copy.is_file():
         site_latest = latest_map(json.loads(site_copy.read_text(encoding="utf-8")))
 
+    src_text = src.read_text(encoding="utf-8")
+    regen_text = regen.read_text(encoding="utf-8")
+    content_changed = regen_text != src_text
+    other_changed = content_changed and not (changed or fb_changed)
+
     if args.dry_run:
         rep.info("matrix-tools", f"[dry-run] latest 变化：{changed or '（无）'}")
         rep.info("matrix-tools", f"[dry-run] floorBumps 变化：{fb_changed or '（无）'}")
+        rep.info("matrix-tools",
+                 f"[dry-run] 其它字段变化：{'有（重生成结果与源不同）' if other_changed else '（无）'}")
         rep.info("站点", f"[dry-run] 站点副本 latest：{site_latest}")
         regen.unlink(missing_ok=True)
         return emit(rep)
 
-    # 写回条件：latest 变了**或** floorBumps 变了。
+    # 写回条件：**整份生成物与源不同**就写回，不是只看 latest / floorBumps。
     # 只看 latest 是不够的 —— 那正是「工具算对了却被丢掉」的老形态：
     # 抬地板的登记差一条时 latest 可能没变（没发新版本），
-    # 于是算出来的正确结果会被直接丢掉（本次白跑）。
-    if changed or fb_changed:
-        src.write_text(regen.read_text(encoding="utf-8"), encoding="utf-8")
+    # packages / breakingIndex / depFloor 等字段的变化同样会在 latest 与
+    # floorBumps 都没变时被静默丢弃（回填 CHANGELOG 段、modules.json 增包、
+    # 依赖漂移都可能只动这些字段）。生成器已重新产出整份文件 ⇒ 内容不同即刷新。
+    if content_changed:
+        src.write_text(regen_text, encoding="utf-8")
+        extra = ("；其它字段（packages / breakingIndex / depFloor 等）有变化"
+                 if other_changed else "")
         rep.info("matrix-tools", f"已刷新 versions.json：latest {changed or '（无）'}；"
-                                 f"floorBumps {fb_changed or '（无）'}",
+                                 f"floorBumps {fb_changed or '（无）'}{extra}",
                  "提交它，并把刷新后的文件拷到站点 docs/public/versions.json")
     else:
-        rep.info("matrix-tools", "versions.json 的 latest 与 floorBumps 均无变化")
+        rep.info("matrix-tools",
+                 "versions.json 与重生成结果一致（latest / floorBumps 及其它字段均无变化）")
     regen.unlink(missing_ok=True)
 
     if site_copy.is_file():

@@ -22,11 +22,17 @@
      已一致 ⇒ 不动；站点目录不在 ⇒ 报可疑
   T3 接线（AST 判定，不靠人读）：cmd_sync_matrix 调生成器时必须带 --floor-root，
      且必须调用站点副本同步
+  T5 写回条件是「整份生成物与源不同」：latest/floorBumps 都没变、但 packages /
+     breakingIndex 变了时必须写回并同步站点副本（不许静默丢弃 + 误报均无变化）；
+     生成物一致时幂等不改写；dry-run 只报告不写
 """
 
 from __future__ import annotations
 
 import ast
+import contextlib
+import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -226,6 +232,114 @@ def t4_site_llms_docs() -> list[str]:
     return fails
 
 
+_SYNC_GEN_STUB = '''#!/usr/bin/env python3
+import argparse, shutil
+from pathlib import Path
+ap = argparse.ArgumentParser()
+ap.add_argument("--org")
+ap.add_argument("--floor-root")
+ap.add_argument("--out", required=True)
+args = ap.parse_args()
+here = Path(__file__).resolve().parent.parent
+shutil.copyfile(here / "expected_versions.json", args.out)
+print("# floorBumps 0 个版本有抬地板（来源：现算（--floor-root stub））")
+'''
+
+
+def _sync_once(root: Path, dry_run: bool = False) -> tuple[int, str]:
+    """在夹具根上跑 cmd_sync_matrix（stub 生成器，零网络）。"""
+    class _Args:
+        def __init__(self) -> None:
+            self.root = str(root)
+            self.site = "site"
+            self.org = "oagentkit"
+            self.dry_run = dry_run
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = release.cmd_sync_matrix(_Args())
+    return rc, buf.getvalue()
+
+
+def t5_content_writeback() -> list[str]:
+    """T5：写回条件必须是「整份生成物与源不同」，不是只看 latest / floorBumps。
+
+    病根：生成器重生成整份 versions.json，但写回条件只比 latest 与 floorBumps
+    ⇒ 这两项没变时 packages / breakingIndex / depFloor 的变化被静默丢弃，还
+    打印「均无变化」（回填 CHANGELOG 段、modules.json 增包都会踩中）。
+    """
+    fails: list[str] = []
+    src_doc = {
+        "modules": [{
+            "repo": "demo", "latest": "v1.0.0",
+            "packages": [{"pkg": "a", "importPath": "x/a"}],
+            "breakingIndex": [], "floorBumps": [],
+        }],
+        "facades": [],
+    }
+    regen_doc = {
+        "modules": [{
+            "repo": "demo", "latest": "v1.0.0",
+            "packages": [{"pkg": "a", "importPath": "x/a"},
+                         {"pkg": "newpkg", "importPath": "x/newpkg"}],
+            "breakingIndex": [{"version": "v1.0.0", "title": "backfilled"}],
+            "floorBumps": [],
+        }],
+        "facades": [],
+    }
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        mt = root / "matrix-tools"
+        (mt / "scripts").mkdir(parents=True)
+        (mt / "scripts" / "gen_versions.py").write_text(_SYNC_GEN_STUB, encoding="utf-8")
+        src = mt / "versions.json"
+        src_doc_text = json.dumps(src_doc, ensure_ascii=False, indent=2) + "\n"
+        regen_doc_text = json.dumps(regen_doc, ensure_ascii=False, indent=2) + "\n"
+        src.write_text(src_doc_text, encoding="utf-8")
+        expected = mt / "expected_versions.json"
+        expected.write_text(regen_doc_text, encoding="utf-8")
+        site_copy = root / "site" / "docs" / "public" / "versions.json"
+        site_copy.parent.mkdir(parents=True)
+        site_copy.write_text(src_doc_text, encoding="utf-8")
+
+        # T5① latest / floorBumps 都没变，但 packages / breakingIndex 变了 ⇒ 必须写回
+        rc, out = _sync_once(root)
+        if rc != 0:
+            fails.append(f"T5① 退出码应为 0：{rc}")
+        got = json.loads(src.read_text(encoding="utf-8"))
+        pkgs = [p["pkg"] for p in got["modules"][0]["packages"]]
+        if "newpkg" not in pkgs:
+            fails.append(f"T5① latest/floorBumps 未变时 packages 变化被丢弃：{pkgs}")
+        if not got["modules"][0]["breakingIndex"]:
+            fails.append("T5① latest/floorBumps 未变时 breakingIndex 变化被丢弃")
+        if "均无变化" in out:
+            fails.append(f"T5① 输出仍误报「均无变化」：{out!r}")
+        if json.loads(site_copy.read_text(encoding="utf-8")) != got:
+            fails.append("T5① 站点副本没随刷新后的源更新")
+
+        # T5② 幂等对照：生成物与源逐字节一致 ⇒ 不改写、不误报
+        expected.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        rc2, out2 = _sync_once(root)
+        if rc2 != 0:
+            fails.append(f"T5② 退出码应为 0：{rc2}")
+        if src.read_text(encoding="utf-8") != regen_doc_text:
+            fails.append("T5② 一致时改写了源文件")
+        if "一致" not in out2:
+            fails.append(f"T5② 一致时没有给出「一致」提示：{out2!r}")
+
+        # T5③ dry-run：只报告其它字段变化，不写源
+        src.write_text(src_doc_text, encoding="utf-8")
+        expected.write_text(regen_doc_text, encoding="utf-8")
+        rc3, out3 = _sync_once(root, dry_run=True)
+        if rc3 != 0:
+            fails.append(f"T5③ 退出码应为 0：{rc3}")
+        if src.read_text(encoding="utf-8") != src_doc_text:
+            fails.append("T5③ dry-run 改写了源文件")
+        if "其它字段变化" not in out3:
+            fails.append(f"T5③ dry-run 没报其它字段变化：{out3!r}")
+    return fails
+
+
 def _calls_in_func(func_name: str) -> list[ast.Call]:
     tree = ast.parse((HERE / "release.py").read_text(encoding="utf-8"))
     out: list[ast.Call] = []
@@ -269,7 +383,8 @@ def t3_wiring() -> list[str]:
 def main() -> int:
     fails: list[str] = []
     for name, fn in (("T1", t1_source_selection), ("T2", t2_site_copy),
-                     ("T3", t3_wiring), ("T4", t4_site_llms_docs)):
+                     ("T3", t3_wiring), ("T4", t4_site_llms_docs),
+                     ("T5", t5_content_writeback)):
         got = fn()
         if got:
             fails.extend(got)
