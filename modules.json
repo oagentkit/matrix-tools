@@ -359,7 +359,8 @@
         "gopkg.in/yaml.v3"
       ],
       "dependsOn": [
-        "textx"
+        "textx",
+        "guardx"
       ],
       "ghDescription": "知识检索与本体层——向量化/混合召回/重排（向量后端可插拔，独立子包隔离 sdk 地板）+ 实体关系本体契约与判据",
       "topics": [
