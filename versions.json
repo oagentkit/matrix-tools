@@ -7206,7 +7206,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.3",
+      "latest": "v0.22.4",
       "packages": [
         {
           "pkg": "acpx",
@@ -8401,6 +8401,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.0",
               "to": "v0.93.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.22.4",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/mcpkit",
+              "from": "v0.16.4",
+              "to": "v0.16.5"
             }
           ]
         }
