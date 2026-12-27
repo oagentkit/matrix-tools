@@ -742,7 +742,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.5",
+      "latest": "v0.34.6",
       "packages": [
         {
           "pkg": "fence",
@@ -1279,7 +1279,7 @@
       "repo": "queue",
       "url": "https://github.com/oagentkit/queue",
       "tier": 2,
-      "latest": "v0.13.5",
+      "latest": "v0.13.6",
       "packages": [
         {
           "pkg": "worker",
@@ -1793,6 +1793,27 @@
               "to": "v0.93.0"
             }
           ]
+        },
+        {
+          "version": "v0.13.6",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.3",
+              "to": "v0.55.4"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.2",
+              "to": "v0.19.3"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.0",
+              "to": "v0.93.2"
+            }
+          ]
         }
       ]
     },
@@ -1800,7 +1821,7 @@
       "repo": "promptx",
       "url": "https://github.com/oagentkit/promptx",
       "tier": 1,
-      "latest": "v0.12.1",
+      "latest": "v0.12.2",
       "packages": [
         {
           "pkg": "sysprompt",
@@ -2299,6 +2320,32 @@
               "to": "v0.79.0"
             }
           ]
+        },
+        {
+          "version": "v0.12.2",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.33.1",
+              "to": "v0.34.6"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.16.0",
+              "to": "v0.17.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.49.0",
+              "to": "v0.55.4"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.79.0",
+              "to": "v0.93.2"
+            }
+          ]
         }
       ]
     },
@@ -2306,7 +2353,7 @@
       "repo": "obs",
       "url": "https://github.com/oagentkit/obs",
       "tier": 2,
-      "latest": "v0.12.2",
+      "latest": "v0.12.3",
       "packages": [
         {
           "pkg": "audit",
@@ -2823,6 +2870,27 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.90.0",
               "to": "v0.93.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.12.3",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.2",
+              "to": "v0.34.6"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.2",
+              "to": "v0.19.3"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.0",
+              "to": "v0.93.2"
             }
           ]
         }
@@ -3377,7 +3445,7 @@
       "repo": "mcpkit",
       "url": "https://github.com/oagentkit/mcpkit",
       "tier": 2,
-      "latest": "v0.16.4",
+      "latest": "v0.16.5",
       "packages": [
         {
           "pkg": "mcp",
@@ -3988,6 +4056,22 @@
               "to": "v0.93.0"
             }
           ]
+        },
+        {
+          "version": "v0.16.5",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.3",
+              "to": "v0.55.4"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.0",
+              "to": "v0.93.2"
+            }
+          ]
         }
       ]
     },
@@ -3995,7 +4079,7 @@
       "repo": "rag",
       "url": "https://github.com/oagentkit/rag",
       "tier": 2,
-      "latest": "v0.14.2",
+      "latest": "v0.14.3",
       "packages": [
         {
           "pkg": "knowledge/rag",
@@ -5193,6 +5277,32 @@
               "to": "v0.93.0"
             }
           ]
+        },
+        {
+          "version": "v0.14.3",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.2",
+              "to": "v0.34.6"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.3",
+              "to": "v0.55.4"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.2",
+              "to": "v0.19.3"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.0",
+              "to": "v0.93.2"
+            }
+          ]
         }
       ]
     },
@@ -5200,7 +5310,7 @@
       "repo": "llm",
       "url": "https://github.com/oagentkit/llm",
       "tier": 2,
-      "latest": "v0.28.2",
+      "latest": "v0.28.3",
       "packages": [
         {
           "pkg": "llm",
@@ -6151,6 +6261,32 @@
               "to": "v0.19.1"
             }
           ]
+        },
+        {
+          "version": "v0.28.3",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.16.0",
+              "to": "v0.17.1"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.0",
+              "to": "v0.55.4"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.1",
+              "to": "v0.19.3"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.90.0",
+              "to": "v0.93.2"
+            }
+          ]
         }
       ]
     },
@@ -7070,7 +7206,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.2",
+      "latest": "v0.22.3",
       "packages": [
         {
           "pkg": "acpx",
@@ -8229,6 +8365,42 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.92.0",
               "to": "v0.93.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.22.3",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.2",
+              "to": "v0.34.6"
+            },
+            {
+              "dep": "github.com/oagentkit/mcpkit",
+              "from": "v0.16.3",
+              "to": "v0.16.4"
+            },
+            {
+              "dep": "github.com/oagentkit/toolname",
+              "from": "v0.2.1",
+              "to": "v0.2.2"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.3",
+              "to": "v0.55.4"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.2",
+              "to": "v0.19.3"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.0",
+              "to": "v0.93.2"
             }
           ]
         }
