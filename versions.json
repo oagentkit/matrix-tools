@@ -1322,7 +1322,7 @@
       "repo": "queue",
       "url": "https://github.com/oagentkit/queue",
       "tier": 2,
-      "latest": "v0.13.7",
+      "latest": "v0.13.8",
       "packages": [
         {
           "pkg": "worker",
@@ -1866,6 +1866,22 @@
               "dep": "github.com/oekit/logx",
               "from": "v0.19.3",
               "to": "v0.20.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.13.8",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.4",
+              "to": "v0.55.5"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.2",
+              "to": "v0.94.0"
             }
           ]
         }
