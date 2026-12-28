@@ -15,7 +15,7 @@
       "repo": "textx",
       "url": "https://github.com/oagentkit/textx",
       "tier": 0,
-      "latest": "v0.17.1",
+      "latest": "v0.18.0",
       "packages": [
         {
           "pkg": "textutil",
@@ -318,6 +318,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.90.0",
               "to": "v0.92.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.18.0",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.92.0",
+              "to": "v0.93.2"
             }
           ]
         }
@@ -742,7 +753,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.6",
+      "latest": "v0.34.7",
       "packages": [
         {
           "pkg": "fence",
@@ -1255,6 +1266,22 @@
               "to": "v0.93.1"
             }
           ]
+        },
+        {
+          "version": "v0.34.7",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.3",
+              "to": "v0.55.4"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.1",
+              "to": "v0.93.2"
+            }
+          ]
         }
       ]
     },
@@ -1279,7 +1306,7 @@
       "repo": "queue",
       "url": "https://github.com/oagentkit/queue",
       "tier": 2,
-      "latest": "v0.13.6",
+      "latest": "v0.13.7",
       "packages": [
         {
           "pkg": "worker",
@@ -1812,6 +1839,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.0",
               "to": "v0.93.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.13.7",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.3",
+              "to": "v0.20.0"
             }
           ]
         }
@@ -2900,7 +2938,7 @@
       "repo": "skillkit",
       "url": "https://github.com/oagentkit/skillkit",
       "tier": 2,
-      "latest": "v0.11.1",
+      "latest": "v0.12.0",
       "packages": [
         {
           "pkg": "skill",
@@ -3436,6 +3474,27 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.89.1",
               "to": "v0.90.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.12.0",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.1",
+              "to": "v0.34.7"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.16.0",
+              "to": "v0.17.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.90.0",
+              "to": "v0.93.2"
             }
           ]
         }
