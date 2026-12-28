@@ -753,7 +753,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.8",
+      "latest": "v0.34.9",
       "packages": [
         {
           "pkg": "fence",
@@ -2407,7 +2407,7 @@
       "repo": "obs",
       "url": "https://github.com/oagentkit/obs",
       "tier": 2,
-      "latest": "v0.12.3",
+      "latest": "v0.12.4",
       "packages": [
         {
           "pkg": "audit",
@@ -2945,6 +2945,27 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.0",
               "to": "v0.93.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.12.4",
+          "date": "2026-12-28",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.6",
+              "to": "v0.34.9"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.3",
+              "to": "v0.20.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.2",
+              "to": "v0.94.0"
             }
           ]
         }
