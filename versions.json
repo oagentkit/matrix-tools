@@ -3615,7 +3615,7 @@
       "repo": "mcpkit",
       "url": "https://github.com/oagentkit/mcpkit",
       "tier": 2,
-      "latest": "v0.16.6",
+      "latest": "v0.16.7",
       "packages": [
         {
           "pkg": "mcp",
@@ -4256,6 +4256,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.2",
               "to": "v0.94.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.16.7",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.5",
+              "to": "v0.55.6"
             }
           ]
         }
@@ -7445,7 +7456,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.4",
+      "latest": "v0.22.5",
       "packages": [
         {
           "pkg": "acpx",
@@ -8651,6 +8662,42 @@
               "dep": "github.com/oagentkit/mcpkit",
               "from": "v0.16.4",
               "to": "v0.16.5"
+            }
+          ]
+        },
+        {
+          "version": "v0.22.5",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.6",
+              "to": "v0.34.11"
+            },
+            {
+              "dep": "github.com/oagentkit/mcpkit",
+              "from": "v0.16.5",
+              "to": "v0.16.7"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.17.1",
+              "to": "v0.18.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.4",
+              "to": "v0.55.7"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.3",
+              "to": "v0.20.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.2",
+              "to": "v0.94.1"
             }
           ]
         }
