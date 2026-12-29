@@ -753,7 +753,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.9",
+      "latest": "v0.34.10",
       "packages": [
         {
           "pkg": "fence",
@@ -1296,6 +1296,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.2",
               "to": "v0.94.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.34.10",
+          "date": "2026-12-29",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.5",
+              "to": "v0.55.6"
             }
           ]
         }
@@ -4254,7 +4265,7 @@
       "repo": "rag",
       "url": "https://github.com/oagentkit/rag",
       "tier": 2,
-      "latest": "v0.14.4",
+      "latest": "v0.14.5",
       "packages": [
         {
           "pkg": "knowledge/rag",
@@ -5507,6 +5518,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.2",
               "to": "v0.94.0"
+            }
+          ]
+        },
+        {
+          "version": "v0.14.5",
+          "date": "2026-12-29",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.5",
+              "to": "v0.55.6"
             }
           ]
         }
