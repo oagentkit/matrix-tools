@@ -1891,7 +1891,7 @@
       "repo": "promptx",
       "url": "https://github.com/oagentkit/promptx",
       "tier": 1,
-      "latest": "v0.12.2",
+      "latest": "v0.12.3",
       "packages": [
         {
           "pkg": "sysprompt",
@@ -2414,6 +2414,32 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.79.0",
               "to": "v0.93.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.12.3",
+          "date": "2026-12-29",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.6",
+              "to": "v0.34.9"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.17.1",
+              "to": "v0.18.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.4",
+              "to": "v0.55.5"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.2",
+              "to": "v0.94.0"
             }
           ]
         }
@@ -2991,7 +3017,7 @@
       "repo": "skillkit",
       "url": "https://github.com/oagentkit/skillkit",
       "tier": 2,
-      "latest": "v0.12.0",
+      "latest": "v0.12.1",
       "packages": [
         {
           "pkg": "skill",
@@ -3548,6 +3574,27 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.90.0",
               "to": "v0.93.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.12.1",
+          "date": "2026-12-29",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.7",
+              "to": "v0.34.9"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.17.1",
+              "to": "v0.18.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.2",
+              "to": "v0.94.0"
             }
           ]
         }
@@ -4207,7 +4254,7 @@
       "repo": "rag",
       "url": "https://github.com/oagentkit/rag",
       "tier": 2,
-      "latest": "v0.14.3",
+      "latest": "v0.14.4",
       "packages": [
         {
           "pkg": "knowledge/rag",
@@ -5429,6 +5476,37 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.0",
               "to": "v0.93.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.14.4",
+          "date": "2026-12-29",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.6",
+              "to": "v0.34.9"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.17.1",
+              "to": "v0.18.0"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.4",
+              "to": "v0.55.5"
+            },
+            {
+              "dep": "github.com/oekit/logx",
+              "from": "v0.19.3",
+              "to": "v0.20.0"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.2",
+              "to": "v0.94.0"
             }
           ]
         }
