@@ -764,7 +764,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.13",
+      "latest": "v0.34.14",
       "packages": [
         {
           "pkg": "fence",
@@ -7510,7 +7510,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.8",
+      "latest": "v0.22.10",
       "packages": [
         {
           "pkg": "acpx",
@@ -8800,6 +8800,17 @@
               "dep": "github.com/oagentkit/mcpkit",
               "from": "v0.16.7",
               "to": "v0.16.8"
+            }
+          ]
+        },
+        {
+          "version": "v0.22.10",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.13",
+              "to": "v0.34.14"
             }
           ]
         }
