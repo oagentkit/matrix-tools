@@ -764,7 +764,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.13",
+      "latest": "v0.34.14",
       "packages": [
         {
           "pkg": "fence",
@@ -7510,7 +7510,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.8",
+      "latest": "v0.22.9",
       "packages": [
         {
           "pkg": "acpx",
