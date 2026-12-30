@@ -15,7 +15,7 @@
       "repo": "textx",
       "url": "https://github.com/oagentkit/textx",
       "tier": 0,
-      "latest": "v0.18.0",
+      "latest": "v0.18.1",
       "packages": [
         {
           "pkg": "textutil",
@@ -329,6 +329,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.92.0",
               "to": "v0.93.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.18.1",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.93.2",
+              "to": "v0.94.2"
             }
           ]
         }
@@ -753,7 +764,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.11",
+      "latest": "v0.34.12",
       "packages": [
         {
           "pkg": "fence",
@@ -1307,6 +1318,22 @@
               "dep": "github.com/oekit/concurrency",
               "from": "v0.55.5",
               "to": "v0.55.6"
+            }
+          ]
+        },
+        {
+          "version": "v0.34.12",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.6",
+              "to": "v0.55.7"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.94.0",
+              "to": "v0.94.2"
             }
           ]
         }
@@ -7456,7 +7483,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.5",
+      "latest": "v0.22.6",
       "packages": [
         {
           "pkg": "acpx",
@@ -8698,6 +8725,27 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.93.2",
               "to": "v0.94.1"
+            }
+          ]
+        },
+        {
+          "version": "v0.22.6",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.11",
+              "to": "v0.34.12"
+            },
+            {
+              "dep": "github.com/oagentkit/textx",
+              "from": "v0.18.0",
+              "to": "v0.18.1"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.94.1",
+              "to": "v0.94.2"
             }
           ]
         }
