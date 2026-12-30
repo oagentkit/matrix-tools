@@ -764,7 +764,7 @@
       "repo": "guardx",
       "url": "https://github.com/oagentkit/guardx",
       "tier": 0,
-      "latest": "v0.34.12",
+      "latest": "v0.34.13",
       "packages": [
         {
           "pkg": "fence",
@@ -1334,6 +1334,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.94.0",
               "to": "v0.94.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.34.13",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.94.2",
+              "to": "v0.94.3"
             }
           ]
         }
@@ -3642,7 +3653,7 @@
       "repo": "mcpkit",
       "url": "https://github.com/oagentkit/mcpkit",
       "tier": 2,
-      "latest": "v0.16.7",
+      "latest": "v0.16.8",
       "packages": [
         {
           "pkg": "mcp",
@@ -4294,6 +4305,22 @@
               "dep": "github.com/oekit/concurrency",
               "from": "v0.55.5",
               "to": "v0.55.6"
+            }
+          ]
+        },
+        {
+          "version": "v0.16.8",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.6",
+              "to": "v0.55.7"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.94.0",
+              "to": "v0.94.3"
             }
           ]
         }
@@ -7483,7 +7510,7 @@
       "repo": "tools",
       "url": "https://github.com/oagentkit/tools",
       "tier": 2,
-      "latest": "v0.22.6",
+      "latest": "v0.22.7",
       "packages": [
         {
           "pkg": "acpx",
@@ -8746,6 +8773,17 @@
               "dep": "github.com/oekit/pkg",
               "from": "v0.94.1",
               "to": "v0.94.2"
+            }
+          ]
+        },
+        {
+          "version": "v0.22.7",
+          "date": "2026-12-30",
+          "bumps": [
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.94.2",
+              "to": "v0.94.3"
             }
           ]
         }
