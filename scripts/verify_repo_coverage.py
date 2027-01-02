@@ -66,7 +66,13 @@ SMOKE_ARGS = []
 
 # 有意不登记矩阵的仓：repo → 理由。
 # 只对「确实是 Go module 且已发版」的仓有意义（非 Go 仓 / 未发版仓不需要豁免）。
-EXEMPTIONS: dict[str, str] = {}
+EXEMPTIONS: dict[str, str] = {
+    "toolname": (
+        "原独立仓已并回 oagentkit/toolgate，成为子包 toolgate/toolname"
+        "（toolgate v0.20.0，toolgate#251）；本仓冻结在 v0.2.2 不再发版，"
+        "矩阵登记面为 toolgate（含 toolname 包）"
+    ),
+}
 
 # 「已打 tag 但还没发 Release」的宽限窗口（小时）。
 # 发版流程是「打 tag → 建 Release」，中间有个几分钟的窗口；那个窗口里把无关的

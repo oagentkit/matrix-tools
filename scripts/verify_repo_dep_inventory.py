@@ -127,6 +127,11 @@ EMPTY_CLAIM_RE = re.compile(r"^[（(]?\s*无\s*[)）]?$")
 # 否定句（「不属于…」「不是…」）
 NEGATION_RE = re.compile(r"不属于|不是|并非|不再是")
 
+# 尾部括注里的**历史/否定说明**（如「（原 `toolname` 已并回本仓…，不再单独依赖）」）：
+# 括注是对清单的补充说明，不是清单本体（判据边界「只判清单行」）；其中回指已迁出/已并回
+# 的历史仓名不是当前依赖声明 ⇒ 解析前剔除含这些措辞的括注（普通括注口径不变）。
+HISTORICAL_PAREN_RE = re.compile(r"并回|不再单独依赖|已迁|迁出|已退役|原为|原\s*`")
+
 MATRIX_PREFIX = "github.com/oagentkit/"
 
 
@@ -169,6 +174,40 @@ def _classify_token(token: str, known: set[str]) -> tuple[str | None, bool]:
     return None, False
 
 
+def _strip_historical_parens(tail: str) -> str:
+    """去掉尾部括注里的历史/否定说明片段（见 HISTORICAL_PAREN_RE）。
+
+    只剔除含历史/否定措辞的括注：普通括注（如「（用 `guardx/logredact` 打码）」）
+    原样保留，解析口径不变。支持嵌套括号：外层命中则整段剔除。
+    """
+    out: list[str] = []
+    i, n = 0, len(tail)
+    while i < n:
+        ch = tail[i]
+        if ch in "（(":
+            depth, j, close = 0, i, None
+            while j < n:
+                if tail[j] in "（(":
+                    depth += 1
+                elif tail[j] in "）)":
+                    depth -= 1
+                    if depth == 0:
+                        close = j
+                        break
+                j += 1
+            if close is not None:
+                inner = tail[i + 1:close]
+                if HISTORICAL_PAREN_RE.search(inner):
+                    i = close + 1
+                    continue
+                out.append(tail[i:close + 1])
+                i = close + 1
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def parse_claims(docs: dict[str, str], known: set[str]) -> list[Claim]:
     """从仓级文档里认出「本仓依赖的矩阵内仓」的清单行。"""
     claims: list[Claim] = []
@@ -191,7 +230,7 @@ def parse_claims(docs: dict[str, str], known: set[str]) -> list[Claim]:
 
             names: set[str] = set()
             unknown: set[str] = set()
-            for tok in BACKTICK_RE.findall(tail):
+            for tok in BACKTICK_RE.findall(_strip_historical_parens(tail)):
                 name, is_unknown = _classify_token(tok.strip(), known)
                 if name:
                     names.add(name)
@@ -566,6 +605,25 @@ require (
         check("非矩阵依赖不参与 → 不判红", "alpha" in reds(rep), False)
         check("非矩阵依赖不参与 → 不判黄", "alpha" in yellows(rep), False)
 
+        # ⑯ 反证 O：历史/否定括注里回指的已并回仓名不是当前依赖声明 ⇒ 不判黄
+        _mk_repo(root, "alpha",
+                 agents="# alpha\n\n- 本仓依赖的矩阵内仓：`beta`"
+                        "（原 `btea` 已于 2027-01-02 并回 beta，不再单独依赖）。\n",
+                 readme="# alpha\n\n- 本仓依赖的矩阵内仓：`beta`"
+                        "（原 `btea` 已于 2027-01-02 并回 beta，不再单独依赖）。\n",
+                 gomod=_GOMOD_ONE)
+        rep = judge(root, matrix)
+        check("历史括注不判黄", "alpha" in yellows(rep), False)
+        check("历史括注不判红", "alpha" in reds(rep), False)
+
+        # ⑰ 反证 P：普通括注里认不出的名字仍判黄（剔除口径不放大）
+        _mk_repo(root, "alpha",
+                 agents="# alpha\n\n- 本仓依赖的矩阵内仓：`beta`（另见 `btea` 说明）。\n",
+                 readme="# alpha\n\n- 本仓依赖的矩阵内仓：`beta`（另见 `btea` 说明）。\n",
+                 gomod=_GOMOD_ONE)
+        rep = judge(root, matrix)
+        check("普通括注里的未知名字仍判黄", "alpha" in yellows(rep), True)
+
     if fails:
         print("❌ verify_repo_dep_inventory 自测失败：")
         for f in fails:
@@ -576,7 +634,7 @@ require (
           "两个入口不一致→红 / 包路径不算仓名→绿 / 有依赖没声明→黄 / "
           "只有一个入口声明→黄 / 缺 go.mod→黄 / 认不出仓名→黄 / "
           "否定句不判 / 显式空声明→绿 / 全文路径写法→绿 / "
-          "拼错仓名→黄 / 非矩阵依赖不参与→绿）")
+          "拼错仓名→黄 / 非矩阵依赖不参与→绿 / 历史括注不判 / 普通括注未知名仍判黄）")
     return 0
 
 

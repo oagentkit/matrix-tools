@@ -140,8 +140,11 @@ def main() -> int:
     hist = build_historical_mapping("oagentkit")
     want_hist = {
         "github.com/oagentkit/llm/llm": "github.com/oagentkit/llm",
-        # toolname 自 oekit/pkg 归位而来：旧路径在**旧单仓之外**
-        "github.com/oekit/pkg/toolname": "github.com/oagentkit/toolname",
+        # toolname 自 oekit/pkg 归位而来：旧路径在**旧单仓之外**；
+        # 2027-01-02 并回 toolgate，成为 github.com/oagentkit/toolgate/toolname
+        "github.com/oekit/pkg/toolname": "github.com/oagentkit/toolgate/toolname",
+        # 独立仓阶段（v0.1.0 – v0.2.2）的旧路径同样发布过，必须能机械改写
+        "github.com/oagentkit/toolname": "github.com/oagentkit/toolgate/toolname",
     }
     ok = hist == want_hist
     print(f"  {'✅' if ok else '❌'} build_historical_mapping('oagentkit') = {hist}")
@@ -153,7 +156,8 @@ def main() -> int:
     hist_ph = build_historical_mapping("{org}")
     want_ph = {
         "github.com/{org}/llm/llm": "github.com/{org}/llm",
-        "github.com/oekit/pkg/toolname": "github.com/{org}/toolname",
+        "github.com/oekit/pkg/toolname": "github.com/{org}/toolgate/toolname",
+        "github.com/{org}/toolname": "github.com/{org}/toolgate/toolname",
     }
     ok = hist_ph == want_ph
     print(f"  {'✅' if ok else '❌'} build_historical_mapping('{{org}}') = {hist_ph}")
@@ -161,14 +165,15 @@ def main() -> int:
         print(f"      期望 {want_ph}")
         fails.append("build_historical_mapping:placeholder")
 
-    # 不是旧单仓拆出来的包（toolname 自 oekit/pkg 归位）⇒ 旧单仓路径从未存在过
-    # ⇒ 既不合成 agentkit/toolname 这条假旧路径，fromLegacy 也据实写真实旧路径。
-    got_label = legacy_label("toolname", "toolname", "oagentkit")
+    # 不是旧单仓拆出来的包（toolname 自 oekit/pkg 归位、现已并回 toolgate/toolname）
+    # ⇒ 旧单仓路径从未存在过 ⇒ 既不合成 agentkit/toolname 这条假旧路径，
+    # fromLegacy 也据实写真实旧路径。
+    got_label = legacy_label("toolgate", "toolname", "oagentkit")
     ok = got_label == "oekit/pkg/toolname"
-    print(f"  {'✅' if ok else '❌'} legacy_label(toolname) = {got_label}")
+    print(f"  {'✅' if ok else '❌'} legacy_label(toolgate/toolname) = {got_label}")
     if not ok:
         print("      期望 oekit/pkg/toolname")
-        fails.append("legacy_label:toolname")
+        fails.append("legacy_label:toolgate-toolname")
 
     ok = legacy_label("textx", "textutil", "oagentkit") == "agentkit/textutil"
     print(f"  {'✅' if ok else '❌'} legacy_label(textx/textutil) = 旧单仓路径")
@@ -192,12 +197,13 @@ def main() -> int:
     if not ok:
         fails.append("build_mapping:kernel-protocol")
 
-    mapping = build_mapping([{"repo": "toolname", "packages": ["toolname"]}], "oagentkit")
+    mapping = build_mapping([{"repo": "toolgate", "packages": ["toolname"]}], "oagentkit")
     ok = ("git.enjoye.top/enjoydream/agentkit/toolname" not in mapping
-          and mapping.get("github.com/oekit/pkg/toolname") == "github.com/oagentkit/toolname")
-    print(f"  {'✅' if ok else '❌'} 假旧单仓路径未被合成，真实旧路径已登记")
+          and mapping.get("github.com/oekit/pkg/toolname") == "github.com/oagentkit/toolgate/toolname"
+          and mapping.get("github.com/oagentkit/toolname") == "github.com/oagentkit/toolgate/toolname")
+    print(f"  {'✅' if ok else '❌'} 假旧单仓路径未被合成，真实旧路径与独立仓旧路径均已登记")
     if not ok:
-        fails.append("build_mapping:toolname")
+        fails.append("build_mapping:toolgate-toolname")
 
     if fails:
         print(f"\n❌ {len(fails)} 项不符：{fails}")
