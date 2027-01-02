@@ -35,7 +35,7 @@
 它，见「为什么不共享」）：
       · modules.json 的 `nestedPackageDirs` 登记的 → 就在那个嵌套目录里
         （runtime/notifyx/hook、rag/wiki/fsstore、tools/acpx/codexparse）；
-      · 登记路径末段 == 仓名 → 落 **module 根**（llm / rag / toolname 的形态）；
+      · 登记路径末段 == 仓名 → 落 **module 根**（llm / rag 的形态）；
       · 其余（旧单仓形态 `knowledge/rag`、`worker/pglease`、`llm/port`）→
         落在**仓根一级**、目录名 = 末段（拆分时中间层目录被丢掉）。
     两个登记包解析到同一目录 ⇒ **登记歧义**，判红（否则「两个名字抢一个目录」，
@@ -133,7 +133,7 @@ def actual_packages(repo_dir: Path) -> set[str]:
     """仓内所有包目录的**相对路径**（相对仓根，posix 分隔；仓根用 ROOT 标记）。
 
     - 仓根本身就可能是包 —— 路径规则在「包名末段==仓名」时要求包落 module 根
-      （llm / rag / toolname 三个仓）。只扫子目录会把它们误报成「登记了但仓里没有」。
+      （llm / rag 两个仓）。只扫子目录会把它们误报成「登记了但仓里没有」。
     - 递归查找：嵌套包（repo/foo/bar）也是包（`go list ./...` 认它）。
     - SKIP 名单按**路径段**豁免：`cmd/`、`internal/` 整棵不算库包。
     """

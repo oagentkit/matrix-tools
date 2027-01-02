@@ -6,7 +6,7 @@
 ## 本仓包含
 
 ```
-modules.json         单一数据源：16 个模块 + 包清单 + 分层 + 依赖声明
+modules.json         单一数据源：13 个模块 + 包清单 + 分层 + 依赖声明
                       + 八机制归属（mechanisms 字段，ADR-001）+ 元信息
 versions.json        生成物：机器可读版本矩阵（由 gen_versions.py 生成，勿手改）
 scripts/             工具链（见下）

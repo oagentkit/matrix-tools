@@ -8,7 +8,7 @@
   "orgUrl": "https://github.com/oagentkit",
   "sourceMatrix": "git.enjoye.top/enjoydream/agentkit",
   "tierCount": 4,
-  "moduleCount": 14,
+  "moduleCount": 13,
   "packageCount": 91,
   "modules": [
     {
@@ -1360,23 +1360,6 @@
           ]
         }
       ]
-    },
-    {
-      "repo": "toolname",
-      "url": "https://github.com/oagentkit/toolname",
-      "tier": 0,
-      "latest": "v0.2.2",
-      "packages": [
-        {
-          "pkg": "toolname",
-          "importPath": "github.com/oagentkit/toolname",
-          "fromLegacy": "oekit/pkg/toolname"
-        }
-      ],
-      "matrixDeps": [],
-      "breakingIndex": [],
-      "depFloor": [],
-      "floorBumps": []
     },
     {
       "repo": "queue",
@@ -6682,7 +6665,7 @@
       "repo": "toolgate",
       "url": "https://github.com/oagentkit/toolgate",
       "tier": 2,
-      "latest": "v0.19.2",
+      "latest": "v0.20.0",
       "packages": [
         {
           "pkg": "toolprior",
@@ -6710,6 +6693,11 @@
         {
           "pkg": "tooldisclose",
           "importPath": "github.com/oagentkit/toolgate/tooldisclose"
+        },
+        {
+          "pkg": "toolname",
+          "importPath": "github.com/oagentkit/toolgate/toolname",
+          "fromLegacy": "oekit/pkg/toolname"
         }
       ],
       "matrixDeps": [
@@ -6720,13 +6708,16 @@
         {
           "repo": "mcpkit",
           "url": "https://github.com/oagentkit/mcpkit"
-        },
-        {
-          "repo": "toolname",
-          "url": "https://github.com/oagentkit/toolname"
         }
       ],
       "breakingIndex": [
+        {
+          "version": "v0.20.0",
+          "date": "2027-01-02",
+          "title": "重构(toolgate)!：并回 toolname——作为 toolgate/toolname 子包（#251）",
+          "summary": "重构(toolgate)!：并回 toolname——作为 toolgate/toolname 子包（#251）",
+          "detail": "关联 #251（oagentkit/toolgate#251 源仓合并部分）。把独立顶层模块\ngithub.com/oagentkit/toolname（v0.2.2）并回本仓，成为子包\ngithub.com/oagentkit/toolgate/toolname。\n- 原样迁移 toolname.go / toolname_test.go / issue3_test.go 到 toolname/，\n  工具名规则、行为、导出符号（IsJSIdent / Normalize）逐字不变；\n  仅更新包注释中的归位历史（2027-01-02 自 oagentkit/toolname 并回 toolgate）。\n- import 路径：github.com/oagentkit/toolname → github.com/oagentkit/toolgate/toolname\n  （tooldisclose/signature.go、tooldisclose/signature_test.go）。\n- go.mod 去掉 require github.com/oagentkit/toolname，go.sum 同步；未新增第三方依赖\n  （toolname 仍为零依赖，仅标准库）。\n- AGENTS.md / README.md 同步：本仓包含加入 toolname/，矩阵内依赖去掉 toolname。\n兼容性：\n- breaking 仅限 import 路径。旧 import 路径 github.com/oagentkit/toolname 冻结在\n  v0.2.2，不再演进；行为与 v0.2.2 一致。\n- 消费方改法：import \"github.com/oagentkit/toolname\" →\n  import \"github.com/oagentkit/toolgate/toolname\"，并把 go.mod 中的\n  github.com/oagentkit/toolname 换成 github.com/oagentkit/toolgate（新 tag）。\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.95.2\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/pkg` | `v0.95.1` | `v0.95.2` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.95.1\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/pkg` | `v0.95.0` | `v0.95.1` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.9\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/concurrency` | `v0.55.8` | `v0.55.9` |\n| `github.com/oekit/pkg` | `v0.94.4` | `v0.95.0` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.9\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.8\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/concurrency` | `v0.55.7` | `v0.55.8` |\n| `github.com/oekit/pkg` | `v0.94.3` | `v0.94.4` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.15\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.14` | `v0.34.15` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.14\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.13` | `v0.34.14` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.13\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.12` | `v0.34.13` |\n| `github.com/oagentkit/mcpkit` | `v0.16.7` | `v0.16.8` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.94.3\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/pkg` | `v0.94.2` | `v0.94.3` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.12\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.11` | `v0.34.12` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.94.2\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/pkg` | `v0.94.1` | `v0.94.2` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.7\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/concurrency` | `v0.55.6` | `v0.55.7` |\n| `github.com/oekit/pkg` | `v0.94.0` | `v0.94.1` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/mcpkit v0.16.7\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/mcpkit` | `v0.16.6` | `v0.16.7` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.11\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.9` | `v0.34.11` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.6\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/concurrency` | `v0.55.5` | `v0.55.6` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.9\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.6` | `v0.34.9` |\n| `github.com/oagentkit/mcpkit` | `v0.16.5` | `v0.16.6` |\n| `github.com/oekit/concurrency` | `v0.55.4` | `v0.55.5` |\n| `github.com/oekit/pkg` | `v0.93.2` | `v0.94.0` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/mcpkit v0.16.5\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/mcpkit` | `v0.16.4` | `v0.16.5` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.4\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/concurrency` | `v0.55.3` | `v0.55.4` |\n| `github.com/oekit/pkg` | `v0.93.1` | `v0.93.2` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.6\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.4` | `v0.34.6` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.93.1\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/pkg` | `v0.93.0` | `v0.93.1` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.4\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oagentkit/guardx` | `v0.34.2` | `v0.34.4` |\n| `github.com/oagentkit/mcpkit` | `v0.16.3` | `v0.16.4` |\n| `github.com/oagentkit/toolname` | `v0.2.1` | `v0.2.2` |\n| `github.com/oekit/concurrency` | `v0.55.2` | `v0.55.3` |\n| `github.com/oekit/pkg` | `v0.92.0` | `v0.93.0` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.2\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/concurrency` | `v0.55.1` | `v0.55.2` |\n| `github.com/oekit/pkg` | `v0.91.0` | `v0.92.0` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）\n\n- 杂务(deps)：依赖地板追到最新——github.com/oekit/concurrency v0.55.1\n\n| 依赖 | 现地板 | 抬到 |\n|---|---|---|\n| `github.com/oekit/concurrency` | `v0.55.0` | `v0.55.1` |\n| `github.com/oekit/pkg` | `v0.90.0` | `v0.91.0` |\n## 为什么\n矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD\n（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。\noekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。\n## 兼容性实测\n本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）\n与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。\n只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。\n无站点生成物（该仓不需要）"
+        },
         {
           "version": "v0.19.1",
           "date": "2026-12-24",
@@ -7587,6 +7578,32 @@
               "to": "v0.90.0"
             }
           ]
+        },
+        {
+          "version": "v0.20.0",
+          "date": "2027-01-02",
+          "bumps": [
+            {
+              "dep": "github.com/oagentkit/guardx",
+              "from": "v0.34.2",
+              "to": "v0.34.15"
+            },
+            {
+              "dep": "github.com/oagentkit/mcpkit",
+              "from": "v0.16.3",
+              "to": "v0.16.8"
+            },
+            {
+              "dep": "github.com/oekit/concurrency",
+              "from": "v0.55.0",
+              "to": "v0.55.9"
+            },
+            {
+              "dep": "github.com/oekit/pkg",
+              "from": "v0.90.0",
+              "to": "v0.95.2"
+            }
+          ]
         }
       ]
     },
@@ -7654,10 +7671,6 @@
         {
           "repo": "toolgate",
           "url": "https://github.com/oagentkit/toolgate"
-        },
-        {
-          "repo": "toolname",
-          "url": "https://github.com/oagentkit/toolname"
         }
       ],
       "breakingIndex": [

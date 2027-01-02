@@ -52,6 +52,10 @@
 | 2（后续） | `textx` `toolname` `queue` `obs` `rag` `toolgate` `tools` `goagent-runtime` | 纯函数仓与装配仓，随各自波次接入 |
 | 豁免 | `agentkit`（已退役门面）、`matrix-tools`、`.github`、站点仓 | 非模块仓，不进清单 |
 
+> 注记（2027-01-02）：`toolname` 已并回 `oagentkit/toolgate`（成为子包
+> `toolgate/toolname`，toolgate v0.20.0，toolgate#251），不再作为独立仓单独接入；
+> 其包随 `toolgate` 仓的批次处理。原独立仓冻结在 v0.2.2。
+
 批次推进的机器面：`verify_api_lifecycle.py --root` 的「已接入 N / 扫描 M」
 note 就是进度表——M−N 就是剩余欠账，不需要另立台账。
 

@@ -1,4 +1,4 @@
-# oagentkit 子包速查（14 模块全包面）
+# oagentkit 子包速查（13 模块全包面）
 
 > 由 gen_skill.py 从 modules.json 的 packages/pkgDesc 渲染；API 以 `go doc github.com/oagentkit/<repo>/<pkg>` 为准。
 
@@ -48,12 +48,6 @@
 | `budget` | 上下文窗口输入侧预算：分段计量 + `MaxInput` 窗口钳位 + 压实计划骨架（摘要生成与原文落盘留宿主接口） |
 | `spill` | 溢出存档平面单源：截断落盘 / 分页取回 / 控制台取回面共用同一套文件名净化、会话隔离与分页语义（写侧落盘由 `Save` 承担，页边界不切坏多字节字符） |
 | `offload` | 内联大对象外置：内容寻址落盘 + 历史里只留占位文本（`ExtForMimeType` 显式覆盖表防扩展名静默改键） |
-
-### toolname（tier0）
-
-| 子包 | 用途 |
-|---|---|
-| `toolname` | 工具名 → 程序内标识符：IsJSIdent 判定原样可用、Normalize 给出规整名（数字开头补 _、前导非法字符跳过、已开始后记 _） |
 
 ### promptx（tier1）
 
@@ -133,6 +127,7 @@
 | `gatecheck` | 审批层与沙箱层的联合判据——「两层是否都同意」的单点（policy 审批裁决 × guardx/sandbox 档位与预算） |
 | `preset` | 具名权限预设：把「隔离档位 × 审批模式 × 出口策略」三件散参数收成一份不可变、可自检的整份配置 |
 | `tooldisclose` | 渐进式工具披露 + 执行门禁：模型可见面从 schema 派生（toolname 净化单源）、披露完整性门两类失败二分（在目录未取回=可恢复 / 不在目录=不可恢复）、检索/占位符、guardx/invoke Stage 适配；自 goagent-kernel#660 收编（toolgate#189） |
+| `toolname` | 工具名 → 程序内标识符：IsJSIdent 判定原样可用、Normalize 给出规整名（数字开头补 _、前导非法字符跳过、已开始后记 _） |
 
 ### tools（tier2）
 
